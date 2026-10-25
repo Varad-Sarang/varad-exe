@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import PortfolioHeader from "@/app/portfolio-header";
 import { getPortfolioCache, getPortfolioDraft, isDraftPreview, portfolioHref, storePortfolioCache, storePortfolioDraftCache, subscribePortfolioCache } from "@/app/portfolio-cache";
 
 type Project = { title: string; description: string; color: string; featured: boolean; image?: string; technologies?: string[]; role?: string; year?: string; githubUrl?: string; liveUrl?: string };
@@ -72,14 +73,7 @@ export default function PortfolioHome({ username, initialPortfolio }: { username
   return (
     <main className={`portfolio-shell portfolio-theme-${theme}`}>
       <div className="paper">
-        <header className="topbar">
-          <Link className="brand-mark" href="#top" aria-label="Home">V<span>&gt;</span></Link>
-          <nav className="main-nav" aria-label="Main navigation">
-            <Link className="nav-current" href={portfolioHref("/", username)}><span>01</span> HOME</Link><Link href={portfolioHref("/about", username)}><span>02</span> ABOUT</Link><Link href={portfolioHref("/projects", username)}><span>03</span> PROJECTS</Link><Link href={portfolioHref("/playground", username)}><span>04</span> LAB</Link>
-          </nav>
-          <div className="social-dots">{data.linkedin && <a aria-label="LinkedIn" href={data.linkedin.startsWith("http") ? data.linkedin : `https://${data.linkedin}`}>in</a>}{data.instagram && <a aria-label="Instagram" href={data.instagram.startsWith("http") ? data.instagram : `https://${data.instagram}`}>◎</a>}<a aria-label="Email" href={`mailto:${email}`}>✉</a></div>
-          <Link className="contact-nav" href={portfolioHref("/contact", username)}>CONTACT ↗</Link>
-        </header>
+        <PortfolioHeader username={username} current="home" linkedin={data.linkedin} instagram={data.instagram} email={email}/>
         <section className="hero" id="top">
           <div className="hero-kickers"><span className="tech-chip"><i>01</i> BUILD / SHIP / ITERATE</span><span className="tech-chip"><i>↗</i> OPEN TO GOOD PROBLEMS</span></div>
           <ThemeDetails theme={theme} name={data.name} role={data.role}/>
