@@ -9,23 +9,36 @@ export function subscribePortfolioCache(callback: () => void) {
   };
 }
 
-export function getPortfolioCache() {
-  return localStorage.getItem("varad-published-portfolio") || "";
+function portfolioKey(username?: string) { return username ? `varad-published-portfolio:${username}` : "varad-published-portfolio"; }
+function draftKey(username?: string) { return username ? `varad-portfolio:${username}` : "varad-portfolio"; }
+
+export function getPortfolioCache(username?: string) {
+  try { return localStorage.getItem(portfolioKey(username)) || ""; } catch { return ""; }
 }
 
-export function getPortfolioDraft() {
-  return localStorage.getItem("varad-portfolio") || "";
+export function getPortfolioDraft(username?: string) {
+  try { return localStorage.getItem(draftKey(username)) || ""; } catch { return ""; }
 }
 
 export function isDraftPreview() {
   return new URLSearchParams(window.location.search).get("preview") === "draft";
 }
 
-export function portfolioHref(path: string) {
-  return typeof window !== "undefined" && isDraftPreview() ? `${path}${path.includes("?") ? "&" : "?"}preview=draft` : path;
+export function portfolioHref(path: string, username?: string) {
+  const href = username ? `/${encodeURIComponent(username)}${path === "/" ? "" : path}` : path;
+  return typeof window !== "undefined" && isDraftPreview() ? `${href}${href.includes("?") ? "&" : "?"}preview=draft` : href;
 }
 
-export function storePortfolioCache(value: unknown) {
-  localStorage.setItem("varad-published-portfolio", JSON.stringify(value));
+export function storePortfolioCache(value: unknown, username?: string) {
+  try { localStorage.setItem(portfolioKey(username), JSON.stringify(value)); } catch {
+    // Browser storage is only a cache; the server response remains usable without it.
+  }
   window.dispatchEvent(new Event("varad-portfolio-cache"));
+}
+
+export function storePortfolioDraftCache(value: unknown, username?: string) {
+  try { localStorage.setItem(draftKey(username), JSON.stringify(value)); } catch {
+    // Draft preview can still use the response held in memory when storage is full.
+  }
+  window.dispatchEvent(new Event("varad-draft-change"));
 }

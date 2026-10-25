@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-type Project = { title: string; description: string; color: string; featured: boolean; image?: string };
+type Project = { title: string; description: string; color: string; featured: boolean; image?: string; technologies?: string[]; role?: string; year?: string; githubUrl?: string; liveUrl?: string; problem?: string; solution?: string; outcome?: string };
 type Creative = { title: string; image: string };
 type Data = {
   name: string; role: string; intro: string; about: string; skills: string[]; projects: Project[];
@@ -31,12 +31,13 @@ function subscribeDraft(callback: () => void) {
   window.addEventListener("storage", callback);
   return () => { window.removeEventListener("varad-draft-change", callback); window.removeEventListener("storage", callback); };
 }
-function readDraft() { return localStorage.getItem("varad-portfolio") || JSON.stringify(defaults); }
+function activeUsername() { return localStorage.getItem("varad-active-username") || "varad"; }
+function readDraft() { const username = activeUsername(); return localStorage.getItem(`varad-portfolio:${username}`) || (username === "varad" ? localStorage.getItem("varad-portfolio") : null) || JSON.stringify(defaults); }
 function writeDraft(value: Data) {
   try {
     const serialized = JSON.stringify(value);
     if (serialized.length > 2_200_000) throw new Error("This draft is getting large. Remove an image or choose smaller files.");
-    localStorage.setItem("varad-portfolio", serialized);
+    localStorage.setItem(`varad-portfolio:${activeUsername()}`, serialized);
     window.dispatchEvent(new Event("varad-draft-change"));
   } catch {
     throw new Error("Your browser storage is full. Try smaller images or remove an upload.");
@@ -47,7 +48,7 @@ function subscribePublished(callback: () => void) {
   window.addEventListener("storage", callback);
   return () => { window.removeEventListener("varad-published-change", callback); window.removeEventListener("storage", callback); };
 }
-function readPublished() { return localStorage.getItem("varad-published") || "false"; }
+function readPublished() { return localStorage.getItem(`varad-published:${activeUsername()}`) || (activeUsername() === "varad" ? localStorage.getItem("varad-published") : null) || "false"; }
 function imageData(file: File): Promise<string> {
   return createImageBitmap(file).then(bitmap => {
     const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
@@ -78,6 +79,7 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [accountEmail, setAccountEmail] = useState("");
+  const [accountUsername, setAccountUsername] = useState("varad");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const profileInput = useRef<HTMLInputElement>(null);
   const projectInput = useRef<HTMLInputElement>(null);
@@ -88,20 +90,24 @@ export default function Admin() {
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/account").then(response => response.json()).then(async (account: { authenticated: boolean; email?: string }) => {
+    void fetch("/api/account").then(response => response.json()).then(async (account: { authenticated: boolean; email?: string; username?: string }) => {
       if (!account.authenticated) { window.location.replace("/account"); return; }
       if (!active) return;
+      const username = account.username || "varad";
+      localStorage.setItem("varad-active-username", username);
+      setAccountUsername(username);
       setAccountEmail(account.email || "");
       const response = await fetch("/api/portfolio");
       if (!response.ok) { window.location.replace("/account"); return; }
       const remote = await response.json() as { draft: Data | null; published: boolean };
-      const localDraft = localStorage.getItem("varad-portfolio");
-      const localPublished = localStorage.getItem("varad-published-portfolio");
+      const localDraft = localStorage.getItem(`varad-portfolio:${username}`) || (username === "varad" ? localStorage.getItem("varad-portfolio") : null);
+      const localPublished = localStorage.getItem(`varad-published-portfolio:${username}`) || (username === "varad" ? localStorage.getItem("varad-published-portfolio") : null);
       const local = localDraft || localPublished;
       const wasPublished = Boolean(localPublished);
-      const content = remote.draft || (local ? JSON.parse(local) as Data : defaults);
+      const accountDefaults = { ...defaults, name: username.replace(/-/g, " ").replace(/\b\w/g, letter => letter.toUpperCase()), email: account.email || defaults.email };
+      const content = remote.draft || (local ? JSON.parse(local) as Data : accountDefaults);
       writeDraft({ ...defaults, ...content });
-      localStorage.setItem("varad-published", String(remote.published || (!remote.draft && wasPublished)));
+      localStorage.setItem(`varad-published:${username}`, String(remote.published || (!remote.draft && wasPublished)));
       window.dispatchEvent(new Event("varad-published-change"));
       if (!remote.draft && local) await fetch("/api/portfolio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: content, publish: wasPublished }) });
       if (active) setReady(true);
@@ -127,7 +133,7 @@ export default function Admin() {
       const response = await fetch("/api/portfolio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data, publish }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save your portfolio.");
-      if (publish) { localStorage.setItem("varad-published", "true"); window.dispatchEvent(new Event("varad-published-change")); }
+      if (publish) { localStorage.setItem(`varad-published:${accountUsername}`, "true"); window.dispatchEvent(new Event("varad-published-change")); }
       notify(publish ? "Your portfolio is live. Nice work!" : "Draft saved to your account.");
     } catch (error) { notify(error instanceof Error ? error.message : "Could not save your portfolio."); }
   };
@@ -185,10 +191,10 @@ export default function Admin() {
       <Link href="/" className="admin-brand"><span>✿</span> VARAD.EXE</Link>
       <div className="side-caption">YOUR WORKSPACE</div>
       <nav aria-label="Portfolio editor sections">{sections.map((item, i) => <button type="button" key={item} onClick={() => goToStep(i)} className={section === i ? "side-active" : ""} aria-current={section === i ? "step" : undefined}><span>{icons[i]}</span>{item}{section === i && <i/>}</button>)}</nav>
-      <div className="sidebar-bottom"><span className="online-dot"/>Saved to your account <small>{accountEmail} · private until published</small><button type="button" className="signout-button" onClick={async () => { await fetch("/api/account", { method: "DELETE" }); window.location.replace("/"); }}>Sign out</button></div>
+      <div className="sidebar-bottom"><span className="online-dot"/>Saved to your account <small>{accountEmail} · private until published</small><button type="button" className="signout-button" onClick={async () => { await fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) }); window.location.replace("/"); }}>Sign out</button><button type="button" className="delete-account-button" onClick={async () => { const confirmation = window.prompt(`Delete /${accountUsername} permanently? This removes your account, portfolio, and published page. Type ${accountUsername} to confirm.`); if (confirmation !== accountUsername) return; const response = await fetch("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmation }) }); const result = await response.json(); if (!response.ok) { notify(result.error || "Could not delete account."); return; } for (const key of [`varad-portfolio:${accountUsername}`, `varad-published-portfolio:${accountUsername}`, `varad-published:${accountUsername}`]) { try { localStorage.removeItem(key); } catch { /* Local cleanup is best effort. */ } } try { localStorage.removeItem("varad-active-username"); } catch { /* Ignore unavailable browser storage. */ } window.location.replace("/"); }}>Delete account</button></div>
     </aside>
     <section className="admin-main">
-      <header className="admin-topbar"><div><span className="crumb">WORKSPACE /</span> {sections[section]}</div><div className="admin-actions"><a className="preview-button" href="/?preview=draft" target="_blank" rel="noreferrer">↗ &nbsp; Preview site</a><button type="button" className="publish-button" onClick={() => save(true)}>Publish portfolio <span>↗</span></button></div></header>
+      <header className="admin-topbar"><div><span className="crumb">WORKSPACE /</span> {sections[section]} <small className="account-public-url">PUBLIC / {typeof window === "undefined" ? "" : window.location.host}/{accountUsername}</small></div><div className="admin-actions"><a className="preview-button" href={`/${accountUsername}?preview=draft`} target="_blank" rel="noreferrer">↗ &nbsp; Preview site</a><a className="preview-button" href={`/${accountUsername}`} target="_blank" rel="noreferrer">↗ &nbsp; Public link</a><button type="button" className="publish-button" onClick={() => save(true)}>Publish portfolio <span>↗</span></button></div></header>
       <div className="editor-layout">
         <div className="editor-column">
           <div className="editor-heading"><div className="eyebrow">MAKE IT YOURS <span>✳</span><span className="step-count">STEP 0{section + 1} / 0{sections.length}</span></div><h1>{["Your story, first.", "The little details.", "Show what you’ve made.", "Make room for play.", "Let’s keep in touch."][section]}</h1><p>{["Start with the basics. The layout takes care of the rest.", "A few words about how you work, and the things you’re great at.", "Add several projects at once, put the best ones up front, and reorder any time.", "Add your experiments, sketches, and things made just for fun.", "Give people a way to find you beyond this page."][section]}</p></div>
@@ -217,7 +223,7 @@ export default function Admin() {
           {section === 2 && <div className="form-card"><div className="form-card-head"><span>03</span><div><b>Projects with a point of view</b><small>Choose multiple images to create project cards. Feature and reorder them below.</small></div><i>▦</i></div>
             <input ref={projectInput} hidden className="visually-hidden" type="file" accept="image/*" multiple onChange={e => void addProjects(e.target.files)}/>
             <button type="button" className="add-project upload-projects" disabled={busy} onClick={() => projectInput.current?.click()}><span>＋</span><b>{busy ? "Adding your images…" : "Choose project images"}</b><small>Select multiple images at once · JPG, PNG, or WebP</small></button>
-            <div className="project-list">{data.projects.map((p, i) => <article className="project-edit" key={`${i}-${p.title}`}><div className={`project-swatch swatch-${p.color}`}>{p.image ? <Image src={p.image} alt="" width={46} height={46} unoptimized/> : "✳"}</div><div className="project-edit-fields"><input aria-label="Project title" value={p.title} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, title: e.target.value } : item))}/><input aria-label="Project description" value={p.description} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, description: e.target.value } : item))}/><div className="project-meta"><label><input type="checkbox" checked={p.featured} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, featured: e.target.checked } : item))}/> Feature on homepage</label><span><button type="button" aria-label={`Move ${p.title} up`} disabled={i === 0} onClick={() => moveProject(i, -1)}>↑</button><button type="button" aria-label={`Move ${p.title} down`} disabled={i === data.projects.length - 1} onClick={() => moveProject(i, 1)}>↓</button><button type="button" onClick={() => update("projects", data.projects.filter((_, idx) => idx !== i))}>Remove</button></span></div></div></article>)}</div>
+            <div className="project-list">{data.projects.map((p, i) => <article className="project-edit" key={`${i}-${p.title}`}><div className={`project-swatch swatch-${p.color}`}>{p.image ? <Image src={p.image} alt="" width={46} height={46} unoptimized/> : "✳"}</div><div className="project-edit-fields"><input aria-label="Project title" value={p.title} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, title: e.target.value } : item))}/><input aria-label="Project description" value={p.description} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, description: e.target.value } : item))}/><details className="project-case-edit"><summary>Case study details <span>{p.technologies?.length ? `${p.technologies.length} technologies` : "Add stack, links & story"}</span></summary><label>Technologies <input placeholder="Next.js, TypeScript, PostgreSQL" value={p.technologies?.join(", ") || ""} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, technologies: e.target.value.split(",").map(v => v.trim()).filter(Boolean) } : item))}/></label><div className="project-case-row"><label>My role <input placeholder="Full-stack developer" value={p.role || ""} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, role: e.target.value } : item))}/></label><label>Year <input placeholder="2026" value={p.year || ""} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, year: e.target.value } : item))}/></label></div><div className="project-case-row"><label>GitHub URL <input type="url" placeholder="https://github.com/…" value={p.githubUrl || ""} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, githubUrl: e.target.value } : item))}/></label><label>Live demo URL <input type="url" placeholder="https://…" value={p.liveUrl || ""} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, liveUrl: e.target.value } : item))}/></label></div><label>Problem <textarea rows={2} placeholder="What needed solving?" value={p.problem || ""} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, problem: e.target.value } : item))}/></label><label>Approach / solution <textarea rows={2} placeholder="How did you build it?" value={p.solution || ""} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, solution: e.target.value } : item))}/></label><label>Outcome / impact <textarea rows={2} placeholder="What changed or what did you learn?" value={p.outcome || ""} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, outcome: e.target.value } : item))}/></label></details><div className="project-meta"><label><input type="checkbox" checked={p.featured} onChange={e => update("projects", data.projects.map((item, idx) => idx === i ? { ...item, featured: e.target.checked } : item))}/> Feature on homepage</label><span><button type="button" aria-label={`Move ${p.title} up`} disabled={i === 0} onClick={() => moveProject(i, -1)}>↑</button><button type="button" aria-label={`Move ${p.title} down`} disabled={i === data.projects.length - 1} onClick={() => moveProject(i, 1)}>↓</button><button type="button" onClick={() => update("projects", data.projects.filter((_, idx) => idx !== i))}>Remove</button></span></div></div></article>)}</div>
             <button type="button" className="add-project" onClick={() => update("projects", [...data.projects, { title: "New project", description: "A little about what you made.", color: "blue", featured: false }])}>＋ &nbsp; Add a blank project</button>
           </div>}
 
@@ -237,7 +243,7 @@ export default function Admin() {
 
           <div className="editor-footer"><button type="button" className="save-button" onClick={() => void save()}>Save draft <span>⌘ S</span></button><span>Auto-saves to your account</span><div><button type="button" disabled={section === 0} onClick={() => goToStep(section - 1)}>← Back</button><button type="button" className="next-button" onClick={() => { if (section < sections.length - 1) goToStep(section + 1); else { notify("Setup complete — your draft is ready to preview."); document.querySelector(".admin-topbar")?.scrollIntoView({ behavior: "smooth" }); } }}>{section === sections.length - 1 ? "Finish setup ✓" : "Next step →"}</button></div></div>
         </div>
-        <aside className="live-preview"><div className="preview-head"><span><i/> LIVE PREVIEW</span><a href="/?preview=draft" target="_blank" rel="noreferrer">↗</a></div><div className="preview-paper"><div className="preview-nav"><b>✿</b><span>★ HOME &nbsp;&nbsp; ♟ ABOUT &nbsp;&nbsp; ▦ WORK</span><small>♥ CONTACT</small></div><div className="preview-kicker">MADE THINGS</div><div className="preview-small">my name is</div><div className="preview-name">{data.name || "YOUR NAME"}</div><div className="preview-role">✦ &nbsp; {data.role || "YOUR ROLE"}</div><div className="preview-intro">{data.intro || "Your one-liner goes here."}</div><div className="preview-cta">✉ &nbsp; CONTACT ME</div><div className="preview-rule"/><div className="preview-about-title">what’s up</div><p className="preview-about">{data.about.slice(0, 130)}{data.about.length > 130 ? "…" : ""}</p><div className="preview-skills">{data.skills.slice(0, 4).map((s, i) => <span className={`skill skill-${i % 4}`} key={s}>{s}</span>)}</div><div className="preview-project-title">SELECTED WORK</div>{data.projects.filter(p => p.featured).slice(0, 2).map((p, i) => <div className={`preview-project pv-${i}`} key={p.title}><small>✦ &nbsp; PROJECT 0{i + 1}</small><b>{p.title}</b><span>{p.description.slice(0, 56)}{p.description.length > 56 ? "…" : ""}</span></div>)}<div className="preview-footer">DESIGNED WITH TOO MANY OPEN TABS ✿</div></div><div className="preview-note"><span>✳</span><p><b>A little layout magic.</b><br/>Your content flows into a portfolio automatically. Tweak it here; see it come alive.</p></div><div className="publish-status"><span className={published ? "status-live" : ""}/><div><b>{published ? "Published and looking good" : "Looking good so far"}</b><small>{published ? "Your latest version is live." : "Preview is private until you publish."}</small></div></div></aside>
+        <aside className="live-preview"><div className="preview-head"><span><i/> LIVE PREVIEW</span><a href={`/${accountUsername}?preview=draft`} target="_blank" rel="noreferrer">↗</a></div><div className="preview-paper"><div className="preview-nav"><b>✿</b><span>★ HOME &nbsp;&nbsp; ♟ ABOUT &nbsp;&nbsp; ▦ WORK</span><small>♥ CONTACT</small></div><div className="preview-kicker">MADE THINGS</div><div className="preview-small">my name is</div><div className="preview-name">{data.name || "YOUR NAME"}</div><div className="preview-role">✦ &nbsp; {data.role || "YOUR ROLE"}</div><div className="preview-intro">{data.intro || "Your one-liner goes here."}</div><div className="preview-cta">✉ &nbsp; CONTACT ME</div><div className="preview-rule"/><div className="preview-about-title">what’s up</div><p className="preview-about">{data.about.slice(0, 130)}{data.about.length > 130 ? "…" : ""}</p><div className="preview-skills">{data.skills.slice(0, 4).map((s, i) => <span className={`skill skill-${i % 4}`} key={s}>{s}</span>)}</div><div className="preview-project-title">SELECTED WORK</div>{data.projects.filter(p => p.featured).slice(0, 2).map((p, i) => <div className={`preview-project pv-${i}`} key={p.title}><small>✦ &nbsp; PROJECT 0{i + 1}</small><b>{p.title}</b><span>{p.description.slice(0, 56)}{p.description.length > 56 ? "…" : ""}</span></div>)}<div className="preview-footer">DESIGNED WITH TOO MANY OPEN TABS ✿</div></div><div className="preview-note"><span>✳</span><p><b>A little layout magic.</b><br/>Your content flows into a portfolio automatically. Tweak it here; see it come alive.</p></div><div className="publish-status"><span className={published ? "status-live" : ""}/><div><b>{published ? "Published and looking good" : "Looking good so far"}</b><small>{published ? `Live at /${accountUsername}` : "Preview is private until you publish."}</small></div></div></aside>
       </div>
     </section>
     {notice && <div role="status" className="toast">✳ &nbsp; {notice}</div>}
