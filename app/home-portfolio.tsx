@@ -4,10 +4,11 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import PortfolioHeader from "@/app/portfolio-header";
+import StudioDock, { useCleanPresentation } from "@/app/studio-dock";
 import { getPortfolioCache, getPortfolioDraft, isDraftPreview, portfolioHref, storePortfolioCache, storePortfolioDraftCache, subscribePortfolioCache } from "@/app/portfolio-cache";
 
 type Project = { title: string; description: string; color: string; featured: boolean; image?: string; technologies?: string[]; role?: string; year?: string; githubUrl?: string; liveUrl?: string };
-type Portfolio = { name: string; role: string; intro: string; about: string; skills: string[]; profilePhoto?: string; email?: string; linkedin?: string; instagram?: string; resumeName?: string; resumeData?: string; creatives?: { title: string; image: string }[]; theme?: "terminal" | "blueprint" | "signal" | "community" | "future"; projects: Project[] };
+type Portfolio = { name: string; role: string; intro: string; about: string; skills: string[]; profilePhoto?: string; email?: string; linkedin?: string; instagram?: string; resumeName?: string; resumeData?: string; creatives?: { title: string; image: string }[]; theme?: "terminal" | "blueprint" | "signal" | "community" | "future"; cleanMode?: boolean; projects: Project[] };
 const starter: Portfolio = {
   name: "VARAD", role: "Developer & creative technologist", intro: "I build thoughtful software that feels a little more human.",
   theme: "terminal",
@@ -70,11 +71,12 @@ export default function PortfolioHome({ username, initialPortfolio }: { username
   const [activeProjectIndex, setActiveProjectIndex] = useState(0);
   const activeProject = projectTabs[activeProjectIndex] ?? projectTabs[0];
   const theme = data.theme || "terminal";
+  const clean = useCleanPresentation(data.cleanMode);
   return (
-    <main className={`portfolio-shell portfolio-theme-${theme}`}>
+    <main className={`portfolio-shell portfolio-theme-${theme}${clean ? " portfolio-clean-mode" : ""}`}>
       <div className="paper">
         <PortfolioHeader username={username} current="home" linkedin={data.linkedin} instagram={data.instagram} email={email}/>
-        <section className="hero" id="top">
+        <section className="hero" id="top" data-tour="hero">
           <div className="hero-kickers"><span className="tech-chip"><i>01</i> BUILD / SHIP / ITERATE</span><span className="tech-chip"><i>↗</i> OPEN TO GOOD PROBLEMS</span></div>
           <ThemeDetails theme={theme} name={data.name} role={data.role}/>
           <p className="hand tiny">developer.profile()</p>
@@ -84,7 +86,7 @@ export default function PortfolioHome({ username, initialPortfolio }: { username
           <a className="primary-button" href={`mailto:${email}`}><span>↗</span> LET’S TALK</a>
           <a className="scroll-cue" href="#about">SCROLL A LITTLE <span>↓</span></a>
         </section>
-        <section className="about-section" id="about">
+        <section className="about-section" id="about" data-tour="about">
           <p className="hand section-label">{"// ABOUT / 01"}</p>
           <div className="about-heading"><span>01</span><h2>how I work</h2><span>↘</span></div>
           <div className="about-content">
@@ -93,10 +95,10 @@ export default function PortfolioHome({ username, initialPortfolio }: { username
             <figure className="taped-photo desk-photo"><div className="desk-art"><div className="monitor"/><div className="desk-line"/><div className="plant">&lt;/&gt;</div></div><figcaption>DEV ENV / LOCAL</figcaption></figure>
           </div>
         </section>
-        <section className="work-section" id="work">
+        <section className="work-section" id="work" data-tour="work">
           <div className="section-topline"><p className="hand">{"// SELECTED WORK"}</p><span>PROJECTS / 2024—26</span></div>
           {projectTabs.length > 0 && <>
-            <div className="project-tabs" role="tablist" aria-label="Selected projects" onKeyDown={event => {
+            <div className="project-tabs" role="tablist" aria-label="Selected projects" data-tour="work-tabs" onKeyDown={event => {
               if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
                 event.preventDefault();
                 const direction = event.key === "ArrowRight" ? 1 : -1;
@@ -105,19 +107,19 @@ export default function PortfolioHome({ username, initialPortfolio }: { username
                 requestAnimationFrame(() => document.getElementById(`project-tab-${nextIndex}`)?.focus());
               }
             }}>
-              {projectTabs.map((project, index) => <button id={`project-tab-${index}`} className={`project-tab ${activeProjectIndex === index ? "is-active" : ""}`} type="button" role="tab" aria-selected={activeProjectIndex === index} aria-controls="project-panel" tabIndex={activeProjectIndex === index ? 0 : -1} key={`${project.title}-${index}`} onClick={() => setActiveProjectIndex(index)}><span className="folder-glyph" aria-hidden="true">▰</span><span className="tab-caption">PROJECT {String(index + 1).padStart(2, "0")}</span><b title={project.title}>{project.title}</b></button>)}
+              {projectTabs.map((project, index) => <button id={`project-tab-${index}`} className={`project-tab ${activeProjectIndex === index ? "is-active" : ""}`} type="button" role="tab" aria-selected={activeProjectIndex === index} aria-controls="project-panel" data-tour-project-tab tabIndex={activeProjectIndex === index ? 0 : -1} key={`${project.title}-${index}`} onClick={() => setActiveProjectIndex(index)}><span className="folder-glyph" aria-hidden="true">▰</span><span className="tab-caption">PROJECT {String(index + 1).padStart(2, "0")}</span><b title={project.title}>{project.title}</b></button>)}
             </div>
-            {activeProject && <div className="project-stack"><article className={`project-card project-${activeProject.color}`} role="tabpanel" id="project-panel" aria-labelledby={`project-tab-${activeProjectIndex}`} key={activeProject.title}>
-              <div className="project-info"><span className="project-date">FEATURED / {String(activeProjectIndex + 1).padStart(2, "0")}{activeProject.year ? ` · ${activeProject.year}` : ""}</span><h3>{activeProject.title}</h3><p>{activeProject.description}</p>{(activeProject.technologies?.length || activeProject.role) && <div className="project-techline">{activeProject.role && <span>{activeProject.role}</span>}{activeProject.technologies?.slice(0, 5).map(tech => <span className="project-tech-chip" key={tech}>{tech}</span>)}</div>}<div className="project-action-row"><Link href={portfolioHref(`/projects/${encodeURIComponent(activeProject.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))}`, username)}>VIEW CASE STUDY ↗</Link>{activeProject.githubUrl && /^https?:\/\//i.test(activeProject.githubUrl) && <a href={activeProject.githubUrl} target="_blank" rel="noreferrer">GITHUB ↗</a>}{activeProject.liveUrl && /^https?:\/\//i.test(activeProject.liveUrl) && <a href={activeProject.liveUrl} target="_blank" rel="noreferrer">LIVE DEMO ↗</a>}</div></div>
+            {activeProject && <div className="project-stack"><article className={`project-card project-${activeProject.color}`} role="tabpanel" id="project-panel" data-tour="project-panel" aria-labelledby={`project-tab-${activeProjectIndex}`} key={activeProject.title}>
+              <div className="project-info" data-tour="project-info"><span className="project-date">FEATURED / {String(activeProjectIndex + 1).padStart(2, "0")}{activeProject.year ? ` · ${activeProject.year}` : ""}</span><h3>{activeProject.title}</h3><p>{activeProject.description}</p>{(activeProject.technologies?.length || activeProject.role) && <div className="project-techline">{activeProject.role && <span>{activeProject.role}</span>}{activeProject.technologies?.slice(0, 5).map(tech => <span className="project-tech-chip" key={tech}>{tech}</span>)}</div>}<div className="project-action-row" data-tour="work-open"><Link href={portfolioHref(`/projects/${encodeURIComponent(activeProject.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))}`, username)}>VIEW CASE STUDY ↗</Link>{activeProject.githubUrl && /^https?:\/\//i.test(activeProject.githubUrl) && <a href={activeProject.githubUrl} target="_blank" rel="noreferrer">GITHUB ↗</a>}{activeProject.liveUrl && /^https?:\/\//i.test(activeProject.liveUrl) && <a href={activeProject.liveUrl} target="_blank" rel="noreferrer">LIVE DEMO ↗</a>}</div></div>
               <div className={`project-visual visual-${activeProjectIndex % 3}`}>{activeProject.image ? <Image src={activeProject.image} alt={`${activeProject.title} project preview`} fill sizes="(max-width: 700px) 92vw, 600px" unoptimized/> : <><div className="device"><div className="device-top"><span>10:38</span><span>•••</span></div><div className="device-title">{activeProjectIndex === 0 ? "Split bill" : "Your next big thing"}</div><div className="device-amount">{activeProjectIndex === 0 ? "$142.00" : "Let’s make it."}</div><div className="device-row"><i/><i/><i/><i/></div><div className="device-button">{activeProjectIndex === 0 ? "Send request" : "Get started"}</div></div><div className="visual-note">{activeProjectIndex === 0 ? "made for sharing" : "a better first day"}</div></>}</div>
             </article></div>}
           </>}
           {!!data.creatives?.length && <section className="creative-section" aria-labelledby="creative-heading"><div className="section-topline"><p className="hand" id="creative-heading">{"// LAB / EXPERIMENTS"}</p><span>PLAYGROUND · {String(data.creatives.length).padStart(2, "0")} ITEMS</span></div><div className="creative-gallery">{data.creatives.map((item, i) => <figure className="creative-tile" key={`${i}-${item.title}`}><div className="creative-image"><Image src={item.image} alt={item.title} fill sizes="(max-width: 700px) 90vw, 340px" unoptimized/></div><figcaption><span>EXP / {String(i + 1).padStart(2, "0")}</span><b>{item.title}</b><i>↗</i></figcaption></figure>)}</div></section>}
-          <div className="more-work" id="playground"><span className="more-work-prompt">&gt;_</span><div><b>More in the lab.</b><p>Small experiments, systems, and things I’m learning.</p></div><Link href={portfolioHref("/playground", username)}>OPEN PLAYGROUND ↗</Link>{data.resumeData && <a href={data.resumeData} download={data.resumeName || "resume.pdf"}>RÉSUMÉ ↗</a>}</div>
+          <div className="more-work" id="playground" data-tour="lab"><span className="more-work-prompt">&gt;_</span><div><b>More in the lab.</b><p>Small experiments, systems, and things I’m learning.</p></div><Link href={portfolioHref("/playground", username)}>OPEN PLAYGROUND ↗</Link>{data.resumeData && <a href={data.resumeData} download={data.resumeName || "resume.pdf"}>RÉSUMÉ ↗</a>}</div>
         </section>
         <footer className="footer"><a className="footer-spark" href="#top">V&gt;</a><span>BUILT WITH INTENT · © 2026</span><a href={`mailto:${email}`}>SAY HELLO ↗</a></footer>
       </div>
-      <Link className="manage-link" href="/admin"><span>&gt;_</span> Open studio <b>↗</b></Link>
+      <StudioDock publishedClean={data.cleanMode}/>
     </main>
   );
 }
