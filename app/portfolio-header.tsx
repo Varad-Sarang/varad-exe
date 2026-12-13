@@ -2,12 +2,13 @@ import Link from "next/link";
 import AccountShortcut from "@/app/account-shortcut";
 import { portfolioHref } from "@/app/portfolio-cache";
 
-type PageKey = "home" | "about" | "projects" | "playground" | "contact";
+type PageKey = "home" | "about" | "projects" | "playground" | "paid-works" | "contact";
 const navigation: { key: PageKey; label: string; path: string }[] = [
   { key: "home", label: "HOME", path: "/" },
   { key: "about", label: "ABOUT", path: "/about" },
   { key: "projects", label: "PROJECTS", path: "/projects" },
   { key: "playground", label: "LAB", path: "/playground" },
+  { key: "paid-works", label: "PAID WORKS", path: "/paid-works" },
 ];
 
 export default function PortfolioHeader({ username, current, linkedin, instagram, email }: { username?: string; current: PageKey; linkedin?: string; instagram?: string; email?: string }) {

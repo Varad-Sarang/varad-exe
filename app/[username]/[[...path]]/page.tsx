@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import PortfolioHome from "@/app/home-portfolio";
 import PortfolioPage from "@/app/portfolio-page";
 import ProjectDetail from "@/app/project-detail";
+import PaidWorksPage from "@/app/paid-works/paid-works-page";
 import { accountExists, accountForToken, portfolio } from "@/lib/account-store";
 import { cookies } from "next/headers";
 
@@ -26,6 +27,7 @@ export default async function PublicPortfolioRoute({ params, searchParams }: Pag
   if (!data && !draftPreview) notFound();
   if (!path.length) return <PortfolioHome username={username} initialPortfolio={data as never}/>;
   if (path.length === 1 && ["about", "projects", "contact", "playground"].includes(path[0])) return <PortfolioPage username={username} kind={path[0] as "about" | "projects" | "contact" | "playground"} initialPortfolio={data as never}/>;
+  if (path.length === 1 && path[0] === "paid-works") return <PaidWorksPage username={username} initialPortfolio={data as never}/>;
   if (path.length === 2 && path[0] === "projects") return <ProjectDetail username={username} initialPortfolio={data as never} initialSlug={path[1]}/>;
   notFound();
 }
