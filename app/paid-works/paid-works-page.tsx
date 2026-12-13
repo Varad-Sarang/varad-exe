@@ -7,11 +7,11 @@ import PortfolioHeader from "@/app/portfolio-header";
 import ThemePageAccent from "@/app/theme-page-accent";
 import StudioDock, { useCleanPresentation } from "@/app/studio-dock";
 import { getPortfolioCache, isDraftPreview, portfolioHref, storePortfolioCache, storePortfolioDraftCache } from "@/app/portfolio-cache";
-import { servicePackages, type ServicePackage } from "@/app/paid-works/packages";
+import { servicePackages as defaultServicePackages, type ServicePackage } from "@/app/paid-works/packages";
 
 type Project = { title: string; description: string; image?: string; technologies?: string[]; liveUrl?: string; githubUrl?: string };
-type Portfolio = { name: string; role: string; email: string; linkedin?: string; instagram?: string; theme?: "terminal" | "blueprint" | "signal" | "community" | "future"; cleanMode?: boolean; projects: Project[]; creatives: { title: string; image: string }[] };
-const defaults: Portfolio = { name: "VARAD", role: "Developer & creative technologist", email: "", projects: [], creatives: [], theme: "terminal" };
+type Portfolio = { name: string; role: string; email: string; linkedin?: string; instagram?: string; theme?: "terminal" | "blueprint" | "signal" | "community" | "future"; cleanMode?: boolean; projects: Project[]; creatives: { title: string; image: string }[]; servicePackages?: ServicePackage[] };
+const defaults: Portfolio = { name: "VARAD", role: "Developer & creative technologist", email: "", projects: [], creatives: [], servicePackages: defaultServicePackages, theme: "terminal" };
 
 export default function PaidWorksPage({ username, initialPortfolio }: { username?: string; initialPortfolio?: Partial<Portfolio> | null }) {
   const [data, setData] = useState<Portfolio>(() => ({ ...defaults, ...initialPortfolio }));
@@ -40,6 +40,7 @@ export default function PaidWorksPage({ username, initialPortfolio }: { username
   }, [initialPortfolio, username]);
 
   const clean = useCleanPresentation(data.cleanMode);
+  const packages = data.servicePackages ?? defaultServicePackages;
   const href = (path: string) => portfolioHref(path, username);
   const openBooking = (item: ServicePackage) => { setBooking(item); setSent(false); };
   const submitEnquiry = (event: FormEvent<HTMLFormElement>) => {
@@ -63,15 +64,15 @@ export default function PaidWorksPage({ username, initialPortfolio }: { username
       <ThemePageAccent theme={data.theme || "terminal"}/>
       <div className="subpage-content paid-works-content">
         <p className="hand">{data.name} / CREATIVE SERVICES</p>
-        <div className="paid-works-intro"><div><span className="paid-kicker">AVAILABLE FOR SELECT PROJECTS</span><h1>Let’s Make Something Worth Remembering.</h1><p className="subpage-lede">From cinematic edits to fully functional websites, explore my creative services, packages, and pricing.</p></div><div className="paid-manifest"><span>DIRECTORY</span><b>PAID_WORKS/</b><small>2 SERVICE FOLDERS · {String(servicePackages.length).padStart(2,"0")} PACKAGES</small></div></div>
+        <div className="paid-works-intro"><div><span className="paid-kicker">AVAILABLE FOR SELECT PROJECTS</span><h1>Let’s Make Something Worth Remembering.</h1><p className="subpage-lede">From cinematic edits to fully functional websites, explore my creative services, packages, and pricing.</p></div><div className="paid-manifest"><span>DIRECTORY</span><b>PAID_WORKS/</b><small>2 SERVICE FOLDERS · {String(packages.length).padStart(2,"0")} PACKAGES</small></div></div>
 
         {(["Video Editing", "Website Development"] as const).map((category, categoryIndex) => {
-          const items = servicePackages.filter(item => item.category === category);
+          const items = packages.filter(item => item.category === category);
           const folder = categoryIndex === 0 ? "VIDEO_EDITING" : "WEB_DEVELOPMENT";
           return <section className="service-directory" key={category} aria-labelledby={`service-${categoryIndex}`}>
             <header className="service-directory-head"><div><span className="paid-kicker">DIRECTORY / {String(categoryIndex + 1).padStart(2,"0")}</span><h2 id={`service-${categoryIndex}`}>{category}</h2></div><span className="service-folder-count">{String(items.length).padStart(2,"0")} ITEMS</span></header>
             <div className="service-folder-bar"><span className="folder-icon" aria-hidden="true">▰</span><b>{folder}/</b><small>{items.length} packages · starting prices in INR</small></div>
-            <div className="service-file-list">{items.map((item, index) => {
+            <div className="service-file-list">{items.length ? items.map((item, index) => {
               const expanded = openId === item.id;
               return <article className={`service-file${expanded ? " service-file-open" : ""}`} key={item.id}>
                 <button className="service-file-trigger" type="button" aria-expanded={expanded} onClick={() => setOpenId(expanded ? null : item.id)}>
@@ -82,7 +83,7 @@ export default function PaidWorksPage({ username, initialPortfolio }: { username
                   <div className="package-actions"><button type="button" className="paid-primary" onClick={() => openBooking(item)}>BOOK THIS PACKAGE <span>↗</span></button><a href="#selected-work">VIEW RELATED WORK ↓</a></div>
                 </div>
               </article>;
-            })}</div>
+            }) : <p className="paid-empty">No packages in this folder yet.</p>}</div>
           </section>;
         })}
 
@@ -94,7 +95,7 @@ export default function PaidWorksPage({ username, initialPortfolio }: { username
         <section className="paid-process"><div><span className="paid-kicker">A CLEAR PROCESS</span><h2>How it works</h2></div><ol>{["Enquiry", "Discussion", "Quotation", "Advance payment", "Work in progress", "Final delivery"].map((step,index) => <li key={step}><span>{String(index+1).padStart(2,"0")}</span>{step}</li>)}</ol></section>
         <section className="paid-policies"><article><span className="paid-kicker">SCOPE & REVISIONS</span><h3>Clear rounds, agreed up front.</h3><p>Revision rounds and what counts as a revision are confirmed in the quote before work begins. New requests outside the agreed scope may change the price or delivery date.</p></article><article><span className="paid-kicker">DELIVERY & PAYMENT</span><h3>Timelines follow the brief.</h3><p>Delivery dates are agreed after reviewing the full brief and assets. Work starts after the agreed advance payment; remaining payment and final handover are confirmed in writing.</p></article></section>
         <details className="paid-faq"><summary>FAQ <span>＋</span></summary><div><h3>Are these final prices?</h3><p>No. They are starting prices. The final quote depends on footage or page count, complexity, integrations, revisions, and delivery requirements.</p><h3>Can I ask for something outside these folders?</h3><p>Yes. Choose a custom package and describe what you have in mind. I’ll review the scope and reply with next steps.</p><h3>Are hosting and domains included?</h3><p>They are not included in website package starting prices. Hosting, domains, third-party subscriptions, and additional integrations can be quoted separately.</p></div></details>
-        <aside className="paid-contact-cta"><div><span className="paid-kicker">HAVE A DIFFERENT BRIEF?</span><h2>Let’s talk through it.</h2><p>Share the goal, constraints, and references. We can shape the right scope together.</p></div><button type="button" className="paid-primary" onClick={() => openBooking(servicePackages[8])}>START AN ENQUIRY ↗</button></aside>
+        <aside className="paid-contact-cta"><div><span className="paid-kicker">HAVE A DIFFERENT BRIEF?</span><h2>Let’s talk through it.</h2><p>Share the goal, constraints, and references. We can shape the right scope together.</p></div><button type="button" className="paid-primary" onClick={() => openBooking({ id: "custom-enquiry", category: "Website Development", title: "Custom project enquiry", price: "Let’s discuss", summary: "Custom project", includes: [] })}>START AN ENQUIRY ↗</button></aside>
         <footer className="subpage-footer"><Link href={href("/")}>← Back to the portfolio</Link><Link href={href("/contact")}>Contact ↗</Link></footer>
       </div>
     </div><StudioDock publishedClean={data.cleanMode}/>

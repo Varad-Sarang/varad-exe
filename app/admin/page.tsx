@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { servicePackages as defaultServicePackages, type ServicePackage } from "@/app/paid-works/packages";
 
 type Project = { title: string; description: string; color: string; featured: boolean; image?: string; technologies?: string[]; role?: string; year?: string; githubUrl?: string; liveUrl?: string; problem?: string; solution?: string; outcome?: string };
 type Creative = { title: string; image: string };
@@ -11,6 +12,7 @@ type Data = {
   profilePhoto?: string; email: string; linkedin: string; instagram: string; resumeName?: string; resumeData?: string; creatives: Creative[];
   theme?: "terminal" | "blueprint" | "signal" | "community" | "future";
   cleanMode?: boolean;
+  servicePackages: ServicePackage[];
 };
 const defaults: Data = {
   name: "VARAD", role: "Developer & creative technologist", intro: "I build thoughtful software that feels a little more human.",
@@ -22,10 +24,10 @@ const defaults: Data = {
     { title: "Forge", description: "Getting a new engineer from day one to shipping without the panic.", color: "yellow", featured: true },
     { title: "Goodkind", description: "A little more good in the everyday routine.", color: "blue", featured: false },
   ],
-  email: "hello@varad.exe", linkedin: "https://linkedin.com/in/varad", instagram: "https://instagram.com/varad.exe", creatives: [],
+  email: "hello@varad.exe", linkedin: "https://linkedin.com/in/varad", instagram: "https://instagram.com/varad.exe", creatives: [], servicePackages: defaultServicePackages,
 };
-const sections = ["Profile", "About & skills", "Projects", "Creative work", "Socials & contact"];
-const icons = ["◉", "✿", "▦", "✳", "↗"];
+const sections = ["Profile", "About & skills", "Projects", "Creative work", "Paid Works", "Socials & contact"];
+const icons = ["◉", "✿", "▦", "✳", "▰", "↗"];
 
 function subscribeDraft(callback: () => void) {
   window.addEventListener("varad-draft-change", callback);
@@ -145,6 +147,13 @@ export default function Admin() {
     [projects[index], projects[target]] = [projects[target], projects[index]];
     update("projects", projects);
   };
+  const moveServicePackage = (index: number, direction: number) => {
+    const packages = [...data.servicePackages];
+    const target = index + direction;
+    if (target < 0 || target >= packages.length || packages[target].category !== packages[index].category) return;
+    [packages[index], packages[target]] = [packages[target], packages[index]];
+    update("servicePackages", packages);
+  };
   const uploadProfile = async (file?: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) { notify("Choose a JPG, PNG, or WebP image."); return; }
@@ -198,7 +207,7 @@ export default function Admin() {
       <header className="admin-topbar"><div><span className="crumb">WORKSPACE /</span> {sections[section]} <small className="account-public-url">PUBLIC / {typeof window === "undefined" ? "" : window.location.host}/{accountUsername}</small></div><div className="admin-actions" data-tour="studio-publish"><button type="button" className={`preview-button cleaner-topbar${data.cleanMode ? " is-on" : ""}`} data-tour="studio-clean" aria-pressed={Boolean(data.cleanMode)} onClick={() => update("cleanMode", !data.cleanMode)}>{data.cleanMode ? "Cleaner on" : "Cleaner UI"}</button><a className="preview-button" href={`/${accountUsername}?preview=draft`} target="_blank" rel="noreferrer">↗ &nbsp; Preview site</a><a className="preview-button" href={`/${accountUsername}`} target="_blank" rel="noreferrer">↗ &nbsp; Public link</a><button type="button" className="publish-button" onClick={() => save(true)}>Publish portfolio <span>↗</span></button></div></header>
       <div className="editor-layout">
         <div className="editor-column">
-          <div className="editor-heading"><div className="eyebrow">MAKE IT YOURS <span>✳</span><span className="step-count">STEP 0{section + 1} / 0{sections.length}</span></div><h1>{["Your story, first.", "The little details.", "Show what you’ve made.", "Make room for play.", "Let’s keep in touch."][section]}</h1><p>{["Start with the basics. The layout takes care of the rest.", "A few words about how you work, and the things you’re great at.", "Add several projects at once, put the best ones up front, and reorder any time.", "Add your experiments, sketches, and things made just for fun.", "Give people a way to find you beyond this page."][section]}</p></div>
+        <div className="editor-heading"><div className="eyebrow">MAKE IT YOURS <span>✳</span><span className="step-count">STEP 0{section + 1} / 0{sections.length}</span></div><h1>{["Your story, first.", "The little details.", "Show what you’ve made.", "Make room for play.", "Set up your services.", "Let’s keep in touch."][section]}</h1><p>{["Start with the basics. The layout takes care of the rest.", "A few words about how you work, and the things you’re great at.", "Add several projects at once, put the best ones up front, and reorder any time.", "Add your experiments, sketches, and things made just for fun.", "Edit your Paid Works packages, starting prices, and deliverables.", "Give people a way to find you beyond this page."][section]}</p></div>
 
           {section === 0 && <div className="form-card"><div className="form-card-head"><span>01</span><div><b>First impressions</b><small>The first thing people see on your page.</small></div><i>✳</i></div>
             <label>Your name <input value={data.name} onChange={e => update("name", e.target.value)} placeholder="Your name"/></label>
@@ -236,7 +245,20 @@ export default function Admin() {
             {!data.creatives.length && <p className="empty-state">Your gallery is waiting for its first happy accident.</p>}
           </div>}
 
-          {section === 4 && <div className="form-card"><div className="form-card-head"><span>05</span><div><b>Good things happen when we talk</b><small>Contact details and résumé appear on your public page.</small></div><i>↗</i></div>
+          {section === 4 && <div className="form-card paid-package-editor"><div className="form-card-head"><span>05</span><div><b>Paid Works packages</b><small>These settings are saved with your portfolio and appear after you publish.</small></div><i>▰</i></div>
+            <div className="paid-editor-note"><b>Starting prices, your call.</b><p>Final quotes can still depend on the brief, source material, integrations, revisions, and delivery requirements.</p></div>
+            {data.servicePackages.map((item, index) => <article className="paid-package-edit" key={item.id || index}>
+              <div className="paid-package-edit-head"><span>{String(index + 1).padStart(2,"0")} / PACKAGE</span><div><button type="button" aria-label={`Move ${item.title} up`} disabled={index === 0 || data.servicePackages[index - 1]?.category !== item.category} onClick={() => moveServicePackage(index, -1)}>↑</button><button type="button" aria-label={`Move ${item.title} down`} disabled={index === data.servicePackages.length - 1 || data.servicePackages[index + 1]?.category !== item.category} onClick={() => moveServicePackage(index, 1)}>↓</button><button type="button" onClick={() => update("servicePackages", data.servicePackages.filter((_, i) => i !== index))}>Remove package ×</button></div></div>
+              <label>Service folder <select value={item.category} onChange={event => update("servicePackages", data.servicePackages.map((pack, i) => i === index ? { ...pack, category: event.target.value as ServicePackage["category"] } : pack))}><option>Video Editing</option><option>Website Development</option></select></label>
+              <label>Package name <input value={item.title} onChange={event => update("servicePackages", data.servicePackages.map((pack, i) => i === index ? { ...pack, title: event.target.value } : pack))}/></label>
+              <div className="paid-editor-row"><label>Starting price <input value={item.price} onChange={event => update("servicePackages", data.servicePackages.map((pack, i) => i === index ? { ...pack, price: event.target.value } : pack))} placeholder="₹500+ or Let’s discuss"/></label><label>Short description <input value={item.summary} onChange={event => update("servicePackages", data.servicePackages.map((pack, i) => i === index ? { ...pack, summary: event.target.value } : pack))}/></label></div>
+              <label>Included features <textarea rows={Math.min(8, Math.max(3, item.includes.length))} value={item.includes.join("\n")} onChange={event => update("servicePackages", data.servicePackages.map((pack, i) => i === index ? { ...pack, includes: event.target.value.split("\n").map(line => line.trim()).filter(Boolean) } : pack))} placeholder="One feature per line"/></label>
+            </article>)}
+            <div className="paid-package-add-row"><button type="button" className="add-project" onClick={() => update("servicePackages", [...data.servicePackages, { id: `custom-video-${Date.now()}`, category: "Video Editing", title: "New video package", price: "Let’s discuss", summary: "Describe what this package is for.", includes: [] }])}>＋ Add video package</button><button type="button" className="add-project" onClick={() => update("servicePackages", [...data.servicePackages, { id: `custom-web-${Date.now()}`, category: "Website Development", title: "New website package", price: "Let’s discuss", summary: "Describe what this package is for.", includes: [] }])}>＋ Add website package</button></div>
+            {!data.servicePackages.length && <p className="empty-state">All packages are removed. Add a package above to show services here again.</p>}
+          </div>}
+
+          {section === 5 && <div className="form-card"><div className="form-card-head"><span>06</span><div><b>Good things happen when we talk</b><small>Contact details and résumé appear on your public page.</small></div><i>↗</i></div>
             <label>Email address <input value={data.email} onChange={e => update("email", e.target.value)} type="email" placeholder="you@example.com"/></label>
             <label>LinkedIn URL <input value={data.linkedin} onChange={e => update("linkedin", e.target.value)} placeholder="https://linkedin.com/in/you"/></label>
             <label>Instagram URL <input value={data.instagram} onChange={e => update("instagram", e.target.value)} placeholder="https://instagram.com/you"/></label>
