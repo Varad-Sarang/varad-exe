@@ -486,8 +486,12 @@
 .workOrbitTrack { position: absolute; inset: 0; transform-style: preserve-3d; }
 .workOrbitCard { position: absolute; top: 50%; left: 50%; display: block; width: clamp(148px, 21vw, 282px); color: var(--art-text); text-decoration: none; transform: translate(-50%, -50%); transform-style: preserve-3d; transform-origin: center; will-change: transform, filter, opacity; }
 .workOrbitCard:focus-visible { outline: 2px solid var(--art-accent); outline-offset: 5px; }
+.workOrbitCard::before { position: absolute; z-index: 0; inset: -8px; border-radius: 12px; background: linear-gradient(95deg, transparent 5%, #69c9ff5c 48%, #c7ed8c72 52%, transparent 95%); content: ""; filter: blur(18px); opacity: 0; pointer-events: none; transform: scaleX(1.7); transition: opacity .3s ease .12s, filter .3s ease .12s; }
 .workOrbitImage { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border: 1px solid #ffffff50; border-radius: 7px; background: linear-gradient(145deg, #242824, #101211 68%); box-shadow: 0 24px 54px #0009, inset 0 0 0 1px #ffffff12; }
-.workOrbitImage::after { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(118deg, #ffffff38 0%, #ffffff0d 14%, transparent 34% 72%, #c7ed8c17 100%); content: ""; pointer-events: none; mix-blend-mode: screen; }
+.workOrbitImage::after { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(118deg, #ffffff38 0%, #ffffff0d 14%, transparent 34% 72%, #c7ed8c17 100%); content: ""; pointer-events: none; mix-blend-mode: screen; transition: opacity .3s ease .12s, filter .3s ease .12s; }
+.workOrbitStage[data-effect="glass"] .workOrbitCard::before { opacity: calc(var(--glass-strength, 0) * .82); }
+.workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage::after { opacity: calc(.45 + var(--glass-strength, 0) * .45); filter: blur(calc(var(--glass-strength, 0) * 1.2px)); }
+.workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage { border-color: #d8f6ff80; box-shadow: 0 24px 54px #0009, inset 0 0 0 1px #ffffff20, 0 0 24px #aee9ff1a; }
 .workOrbitImage img { object-fit: contain; transition: filter .3s ease; }
 .workOrbitCard:hover .workOrbitImage img, .workOrbitCard:focus-visible .workOrbitImage img { filter: brightness(1.12) saturate(1.08); }
 .workOrbitCaption { position: absolute; right: 1px; bottom: 1px; left: 1px; display: grid; gap: 4px; padding: 36px 13px 13px; border-radius: 0 0 6px 6px; background: linear-gradient(0deg, #090b0af2, #090b0acc 58%, transparent); }
@@ -533,7 +537,8 @@
   .workIntro > p { padding-bottom: 0; }
   .filters { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: #666 transparent; padding-bottom: var(--art-space-2); }
   .filters button { min-height: 44px; padding-inline: var(--art-space-2); }
-  .carouselToolbar { align-items: start; }
+  .carouselToolbar { align-items: start; flex-wrap: wrap; }
+  .carouselControls { width: 100%; justify-content: space-between; }
   .resultLine span { display: block; }
   .workOrbitStage { height: 390px; perspective: 850px; }
   .workOrbitCard { width: clamp(148px, 48vw, 190px); }
