@@ -31,6 +31,7 @@ const defaults: Data = {
 const sections = ["Profile", "About & skills", "Projects", "Creative work", "Art archive", "Paid Works", "Socials & contact"];
 const icons = ["◉", "✿", "▦", "✳", "◈", "▰", "↗"];
 const memoryDrafts = new Map<string, string>();
+const unavailableDraftCaches = new Set<string>();
 
 function getLocalValue(key: string) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -51,7 +52,7 @@ function writeDraft(value: Data) {
   const serialized = JSON.stringify(value);
   memoryDrafts.set(username, serialized);
   // Browser storage is only a convenience cache. The account API/database is the source of truth.
-  setLocalValue(`varad-portfolio:${username}`, serialized);
+  if (!unavailableDraftCaches.has(username) && !setLocalValue(`varad-portfolio:${username}`, serialized)) unavailableDraftCaches.add(username);
   window.dispatchEvent(new Event("varad-draft-change"));
 }
 function subscribePublished(callback: () => void) {
@@ -133,7 +134,7 @@ export default function Admin() {
       const next = { ...data, [key]: value };
       writeDraft(next);
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => { void fetch("/api/portfolio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: next }) }).then(response => { if (!response.ok) notify("Auto-save failed. Use Save draft to try again."); }); }, 500);
+      saveTimer.current = setTimeout(() => { void fetch("/api/portfolio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: next }) }).then(response => { if (!response.ok) notify("Auto-save failed. Use Save draft to try again."); }).catch(() => notify("Auto-save could not reach your account. Check your connection and try Save draft.")); }, 500);
       return true;
     }
     catch (error) { notify(error instanceof Error ? error.message : "Could not save this change."); return false; }

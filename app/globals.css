@@ -244,3 +244,5 @@
   .portfolio-loading { animation: delayed-loader-reveal 0s linear 420ms both; }
 }
 .artwork-edit-fields>label small{display:block;margin-top:4px;color:var(--muted);font-size:12px;line-height:1.45}
+.admin-shell .toast{z-index:1100}
+@media(max-width:700px){.admin-shell .toast{top:calc(env(safe-area-inset-top,0px) + 68px);bottom:auto;left:12px;right:12px;width:auto;max-width:460px;margin-inline:auto;padding:11px 14px;line-height:1.45}}
