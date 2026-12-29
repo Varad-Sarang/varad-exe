@@ -13,19 +13,13 @@ async function ArtHomeContent({ username }: { username?: string }) {
   const root = artPath(username);
   const featured = artworks.filter((work) => work.featured);
   const displayWorks = featured.length ? featured : artworks.slice(0, 3);
-  const hero = featured[0] ?? artworks[0];
   return <>
-    <section className={styles.hero} data-art-reveal>
-      <div className={styles.heroMeta}><span>{artist.name} / Art archive</span><span>Index / 001</span></div>
-      <div className={styles.heroTitle}><h1>Visual<br/>archive<span className={styles.period}>.</span></h1>
-        <p>Selected art, image edits and motion studies.</p>
-        <Link href={`${root}/work`} className={styles.lightButton}>Explore works <span>↗</span></Link>
-      </div>
-      {hero && <Link href={`${root}/work/${hero.slug}`} className={styles.heroArt} aria-label={`Open ${hero.title}`}>
-        <Image src={hero.image} alt={hero.alt} width={600} height={800} sizes="(max-width: 600px) 52vw, 30vw" fetchPriority="high" />
-      </Link>}
-    </section>
     <OrbitGallery works={artworks} username={username} />
+    <section className={styles.archiveIntro} data-art-reveal>
+      <div><span className={styles.eyebrow}>{artist.name} / Art archive</span><h1>Visual archive<span className={styles.period}>.</span></h1></div>
+      <p>Selected art, image edits and motion studies.</p>
+      <Link href={`${root}/work`} className={styles.lightButton}>Explore works <span>↗</span></Link>
+    </section>
     <section className={styles.profileStrip} aria-label="Artist profile and media index" data-art-reveal>
       <div className={styles.profileIdentity}><div className={styles.avatar} aria-hidden="true">V<span>®</span></div><div><span className={styles.eyebrow}>Artist profile</span><h2>{artist.name}</h2><p>{artworks.length} archive entries · {categories.length} mediums</p></div></div>
       <div className={styles.highlights}>{categories.map((category) => {

@@ -22,6 +22,7 @@ export type Artwork = {
   videoSrc?: string;
   before?: string;
   after?: string;
+  driveUrl?: string;
 };
 
 // Replace each clearly marked entry with your own image, title and project notes.

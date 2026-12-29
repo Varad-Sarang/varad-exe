@@ -34,6 +34,7 @@ async function WorkDetailContent({ slug, username }: { slug: string; username?: 
       <div className={styles.pageHeading}><span className={styles.eyebrow}>{categoryLabel(work.category)}{work.year ? ` / ${work.year}` : ""}{work.placeholder ? " / Placeholder" : ""}</span><h1>{work.title}<span className={styles.period}>.</span></h1></div>
       <MediaViewer work={work}/>
       <div className={styles.detailInfo}><div><span className={styles.eyebrow}>About this work</span><p>{work.description}</p></div><div><span className={styles.eyebrow}>Tools</span><p>{work.tools.length ? work.tools.join(" / ") : "Not specified"}</p></div></div>
+      {work.driveUrl && <p className={styles.detailDrive}><a href={work.driveUrl} target="_blank" rel="noreferrer">Open Drive folder <span aria-hidden="true">↗</span></a></p>}
     </section>
     {related.length > 0 && <section className={styles.section} data-art-reveal><div className={styles.sectionHead}><div><span className={styles.eyebrow}>Continue browsing</span><h2>More works</h2></div></div><div className={styles.grid}>{related.map((item) => <ArtCard key={item.slug} work={item} username={username}/>)}</div></section>}
   </>;

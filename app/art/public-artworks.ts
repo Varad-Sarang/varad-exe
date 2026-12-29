@@ -11,6 +11,16 @@ function isArtwork(value: unknown): value is Artwork {
     && (item.image.startsWith("/") || item.image.startsWith("data:image/"));
 }
 
+function safeDriveUrl(value: unknown) {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && ["drive.google.com", "docs.google.com"].includes(url.hostname) ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getArtArchive(usernameInput?: string) {
   const username = usernameInput || await defaultUsername();
   if (!username) return { artworks: fallbackArtworks, artist: fallbackArtist };
@@ -23,6 +33,7 @@ export async function getArtArchive(usernameInput?: string) {
     alt: typeof work.alt === "string" ? work.alt : work.title,
     featured: Boolean(work.featured),
     placeholder: Boolean(work.placeholder),
+    driveUrl: safeDriveUrl(work.driveUrl),
   })) : fallbackArtworks;
   const linkedIn = typeof saved?.linkedin === "string" ? saved.linkedin : "";
   const instagram = typeof saved?.instagram === "string" ? saved.instagram : "";

@@ -243,3 +243,4 @@
 @media (prefers-reduced-motion: reduce) {
   .portfolio-loading { animation: delayed-loader-reveal 0s linear 420ms both; }
 }
+.artwork-edit-fields>label small{display:block;margin-top:4px;color:var(--muted);font-size:12px;line-height:1.45}
