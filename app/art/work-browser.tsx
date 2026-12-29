@@ -20,8 +20,7 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
   const stageRef = useRef<HTMLDivElement>(null);
   const angleRef = useRef(0);
   const filtered = works.filter((work) => selectedCategory === "all" || work.category === selectedCategory);
-  const repeats = filtered.length > 1 ? 3 : 1;
-  const frames = Array.from({ length: filtered.length * repeats }, (_, index) => ({ work: filtered[index % filtered.length], index }));
+  const frames = filtered.map((work, index) => ({ work, index }));
 
   useEffect(() => {
     const syncFromUrl = () => setSelectedCategory(validCategory(new URLSearchParams(window.location.search).get("category") ?? undefined));
@@ -46,13 +45,13 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
 
     const paint = (time: number) => {
       const width = stage.clientWidth;
-      const radius = Math.min(width * .38, 520);
+      const radius = Math.min(width * .66, 720);
       cards.forEach((card, index) => {
         const angle = angleRef.current + index / cards.length * TAU;
         const side = Math.sin(angle);
         const depth = (Math.cos(angle) + 1) / 2;
-        const scale = .62 + depth * .38;
-        const stretch = glassMode ? 1 + (1 - depth) * .72 : 1;
+        const scale = .46 + depth * depth * .54;
+        const stretch = glassMode ? 1 + (1 - depth) * .62 : 1;
         const x = side * radius;
         const y = Math.sin(angle * 2) * 8;
         card.style.transform = `translate3d(${x}px, ${y}px, ${depth * 190}px) translate(-50%, -50%) rotateY(${-side * 31}deg) scale3d(${stretch}, 1, ${scale})`;
@@ -86,7 +85,7 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
   }
 
   function turnCarousel(direction: -1 | 1) {
-    angleRef.current += direction * TAU / Math.max(6, frames.length);
+    angleRef.current += direction * TAU / Math.max(1, frames.length);
     setTurn((value) => value + 1);
   }
 
