@@ -30,30 +30,36 @@ const defaults: Data = {
 };
 const sections = ["Profile", "About & skills", "Projects", "Creative work", "Art archive", "Paid Works", "Socials & contact"];
 const icons = ["◉", "✿", "▦", "✳", "◈", "▰", "↗"];
+const memoryDrafts = new Map<string, string>();
+
+function getLocalValue(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function setLocalValue(key: string, value: string) {
+  try { localStorage.setItem(key, value); return true; } catch { return false; }
+}
 
 function subscribeDraft(callback: () => void) {
   window.addEventListener("varad-draft-change", callback);
   window.addEventListener("storage", callback);
   return () => { window.removeEventListener("varad-draft-change", callback); window.removeEventListener("storage", callback); };
 }
-function activeUsername() { return localStorage.getItem("varad-active-username") || "varad"; }
-function readDraft() { const username = activeUsername(); return localStorage.getItem(`varad-portfolio:${username}`) || (username === "varad" ? localStorage.getItem("varad-portfolio") : null) || JSON.stringify(defaults); }
+function activeUsername() { return getLocalValue("varad-active-username") || "varad"; }
+function readDraft() { const username = activeUsername(); return memoryDrafts.get(username) || getLocalValue(`varad-portfolio:${username}`) || (username === "varad" ? getLocalValue("varad-portfolio") : null) || JSON.stringify(defaults); }
 function writeDraft(value: Data) {
-  try {
-    const serialized = JSON.stringify(value);
-    if (serialized.length > 2_200_000) throw new Error("This draft is getting large. Remove an image or choose smaller files.");
-    localStorage.setItem(`varad-portfolio:${activeUsername()}`, serialized);
-    window.dispatchEvent(new Event("varad-draft-change"));
-  } catch {
-    throw new Error("Your browser storage is full. Try smaller images or remove an upload.");
-  }
+  const username = activeUsername();
+  const serialized = JSON.stringify(value);
+  memoryDrafts.set(username, serialized);
+  // Browser storage is only a convenience cache. The account API/database is the source of truth.
+  setLocalValue(`varad-portfolio:${username}`, serialized);
+  window.dispatchEvent(new Event("varad-draft-change"));
 }
 function subscribePublished(callback: () => void) {
   window.addEventListener("varad-published-change", callback);
   window.addEventListener("storage", callback);
   return () => { window.removeEventListener("varad-published-change", callback); window.removeEventListener("storage", callback); };
 }
-function readPublished() { return localStorage.getItem(`varad-published:${activeUsername()}`) || (activeUsername() === "varad" ? localStorage.getItem("varad-published") : null) || "false"; }
+function readPublished() { const username = activeUsername(); return getLocalValue(`varad-published:${username}`) || (username === "varad" ? getLocalValue("varad-published") : null) || "false"; }
 function imageData(file: File): Promise<string> {
   return createImageBitmap(file).then(bitmap => {
     const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
@@ -100,20 +106,20 @@ export default function Admin() {
       if (!account.authenticated) { window.location.replace("/account"); return; }
       if (!active) return;
       const username = account.username || "varad";
-      localStorage.setItem("varad-active-username", username);
+      setLocalValue("varad-active-username", username);
       setAccountUsername(username);
       setAccountEmail(account.email || "");
       const response = await fetch("/api/portfolio");
       if (!response.ok) { window.location.replace("/account"); return; }
       const remote = await response.json() as { draft: Data | null; published: boolean };
-      const localDraft = localStorage.getItem(`varad-portfolio:${username}`) || (username === "varad" ? localStorage.getItem("varad-portfolio") : null);
-      const localPublished = localStorage.getItem(`varad-published-portfolio:${username}`) || (username === "varad" ? localStorage.getItem("varad-published-portfolio") : null);
+      const localDraft = getLocalValue(`varad-portfolio:${username}`) || (username === "varad" ? getLocalValue("varad-portfolio") : null);
+      const localPublished = getLocalValue(`varad-published-portfolio:${username}`) || (username === "varad" ? getLocalValue("varad-published-portfolio") : null);
       const local = localDraft || localPublished;
       const wasPublished = Boolean(localPublished);
       const accountDefaults = { ...defaults, name: username.replace(/-/g, " ").replace(/\b\w/g, letter => letter.toUpperCase()), email: account.email || defaults.email };
       const content = remote.draft || (local ? JSON.parse(local) as Data : accountDefaults);
       writeDraft({ ...defaults, ...content });
-      localStorage.setItem(`varad-published:${username}`, String(remote.published || (!remote.draft && wasPublished)));
+      setLocalValue(`varad-published:${username}`, String(remote.published || (!remote.draft && wasPublished)));
       window.dispatchEvent(new Event("varad-published-change"));
       if (!remote.draft && local) await fetch("/api/portfolio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: content, publish: wasPublished }) });
       if (active) setReady(true);
@@ -139,7 +145,7 @@ export default function Admin() {
       const response = await fetch("/api/portfolio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data, publish }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save your portfolio.");
-      if (publish) { localStorage.setItem(`varad-published:${accountUsername}`, "true"); window.dispatchEvent(new Event("varad-published-change")); }
+      if (publish) { setLocalValue(`varad-published:${accountUsername}`, "true"); window.dispatchEvent(new Event("varad-published-change")); }
       notify(publish ? "Your portfolio is live. Nice work!" : "Draft saved to your account.");
     } catch (error) { notify(error instanceof Error ? error.message : "Could not save your portfolio."); }
   };
