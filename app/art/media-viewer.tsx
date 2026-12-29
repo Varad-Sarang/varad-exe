@@ -19,7 +19,7 @@ export default function MediaViewer({ work }: { work: Artwork }) {
     <span className={styles.beforeLabel}>After</span><span className={styles.afterLabel}>Before</span>
   </div>;
   return <div className={styles.mediaFrame}>
-    {playing && work.videoSrc ? <video controls autoPlay playsInline src={work.videoSrc}/> : <>
+    {playing && work.videoSrc ? <video controls autoPlay playsInline preload="metadata" poster={work.image} aria-label={`${work.title} video preview`} src={work.videoSrc}/> : <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={work.image} alt={work.alt}/>
       {work.videoSrc && <button type="button" className={styles.playButton} onClick={() => setPlaying(true)}>▶ Play video</button>}

@@ -18,6 +18,7 @@ export function ArtCard({
     return <Link href={href} className={styles.projectCard}>
       <div className={styles.projectMeta}>
         <span>{categoryLabel(work.category)}</span>
+        {work.videoSrc && <span className={styles.projectTools}>Video preview</span>}
         {work.tools.length > 0 && (
           <span className={styles.projectTools}>{work.tools.slice(0, 3).join(" / ")}</span>
         )}

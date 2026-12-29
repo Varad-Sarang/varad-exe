@@ -21,6 +21,17 @@ function safeDriveUrl(value: unknown) {
   }
 }
 
+function safeVideoUrl(value: unknown) {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  if (value.startsWith("/")) return value;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getArtArchive(usernameInput?: string) {
   const username = usernameInput || await defaultUsername();
   if (!username) return { artworks: fallbackArtworks, artist: fallbackArtist };
@@ -34,6 +45,7 @@ export async function getArtArchive(usernameInput?: string) {
     featured: Boolean(work.featured),
     placeholder: Boolean(work.placeholder),
     driveUrl: safeDriveUrl(work.driveUrl),
+    videoSrc: safeVideoUrl(work.videoSrc),
   })) : fallbackArtworks;
   const linkedIn = typeof saved?.linkedin === "string" ? saved.linkedin : "";
   const instagram = typeof saved?.instagram === "string" ? saved.instagram : "";
