@@ -66,7 +66,13 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
         if (hoveredIndex !== null) {
           const focusedAngle = angleRef.current + hoveredIndex / cards.length * TAU;
           const correction = Math.atan2(Math.sin(-focusedAngle), Math.cos(-focusedAngle));
-          angleRef.current += correction * (1 - Math.exp(-elapsed / 190));
+          if (Math.abs(correction) < .018) {
+            // Treat hover as a one-shot nudge. A stationary pointer must not
+            // keep pulling every card that later passes beneath it to center.
+            setHoveredIndex(null);
+          } else {
+            angleRef.current += correction * (1 - Math.exp(-elapsed / 190));
+          }
         } else if (previousTime) angleRef.current += elapsed * TAU / 84000;
         frameId = window.requestAnimationFrame(paint);
       }
@@ -109,6 +115,10 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
       role="region"
       aria-label="Rotating artwork collection. Pause motion or use the arrows to turn it."
       onPointerLeave={() => setHoveredIndex(null)}
+      onPointerMove={(event) => {
+        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-work-orbit-card]");
+        setHoveredIndex(target ? Number(target.dataset.workIndex) : null);
+      }}
       onFocusCapture={(event) => { const card = (event.target as HTMLElement).closest<HTMLElement>("[data-work-orbit-card]"); setHoveredIndex(card ? Number(card.dataset.workIndex) : null); }}
       onBlurCapture={(event) => { const nextTarget = event.relatedTarget; if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setHoveredIndex(null); }}
     >
@@ -122,7 +132,6 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
           aria-hidden={index >= filtered.length ? true : undefined}
           tabIndex={index >= filtered.length ? -1 : undefined}
           aria-label={index < filtered.length ? `Open ${work.title}, ${categoryLabel(work.category)}` : undefined}
-          onPointerEnter={() => setHoveredIndex(index)}
         >
           <span className={styles.workOrbitImage}><Image src={work.image} alt="" fill sizes="(max-width: 600px) 160px, (max-width: 1100px) 220px, 280px" priority={index === 0}/></span>
           <span className={styles.workOrbitCaption}><span>{categoryLabel(work.category)}{work.year ? ` / ${work.year}` : ""}</span><strong>{work.title}</strong>{work.videoSrc && <i>Video preview</i>}</span>
