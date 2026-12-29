@@ -495,6 +495,9 @@
 .workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage::before { opacity: calc(.2 + (1 - var(--glass-strength, 0)) * .42); animation: orbitGlassRefraction 5.4s cubic-bezier(.45,.05,.55,.95) infinite; }
 .workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage::after { opacity: calc(.44 + (1 - var(--glass-strength, 0)) * .34); filter: blur(calc(var(--glass-strength, 0) * 1.4px)); }
 .workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage { border-color: #d8f6ff8a; box-shadow: 0 26px 58px #000a, inset 0 0 0 1px #ffffff2b, inset 0 0 28px #d9f5ff0b, 0 0 26px #aee9ff24; }
+.workOrbitCard[data-orbit-focus]::before { opacity: .92; filter: blur(23px); }
+.workOrbitCard[data-orbit-focus] .workOrbitImage { border-color: #f0ffe0; box-shadow: 0 34px 78px #000d, inset 0 0 0 1px #ffffff55, 0 0 0 2px #c7ed8c70, 0 0 36px #c7ed8c4a; }
+.workOrbitCard[data-orbit-focus] .workOrbitImage::after { opacity: .95; }
 .workOrbitImage img { object-fit: contain; transition: filter .3s ease; }
 .workOrbitCard:hover .workOrbitImage img, .workOrbitCard:focus-visible .workOrbitImage img { filter: brightness(1.12) saturate(1.08); }
 .workOrbitCaption { position: absolute; right: 1px; bottom: 1px; left: 1px; display: grid; gap: 4px; padding: 36px 13px 13px; border-radius: 0 0 6px 6px; background: linear-gradient(0deg, #090b0af2, #090b0acc 58%, transparent); }
