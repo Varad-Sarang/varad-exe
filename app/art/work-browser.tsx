@@ -60,7 +60,7 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
       });
 
       if (!paused && !interacting && !reducedMotion) {
-        if (previousTime) angleRef.current += Math.min(time - previousTime, 50) * TAU / 56000;
+        if (previousTime) angleRef.current += Math.min(time - previousTime, 50) * TAU / 84000;
         frameId = window.requestAnimationFrame(paint);
       }
       previousTime = time;
