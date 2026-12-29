@@ -2,16 +2,20 @@ import Link from "next/link";
 import Image from "next/image";
 import { type Artwork, categoryLabel } from "./data";
 import styles from "./art.module.css";
+import { artPath } from "./art-path";
 
 export function ArtCard({
   work,
   layout = "grid",
+  username,
 }: {
   work: Artwork;
   layout?: "grid" | "project";
+  username?: string;
 }) {
+  const href = artPath(username, `/work/${work.slug}`);
   if (layout === "project") {
-    return <Link href={`/art/work/${work.slug}`} className={styles.projectCard}>
+    return <Link href={href} className={styles.projectCard}>
       <div className={styles.projectMeta}>
         <span>{categoryLabel(work.category)}</span>
         {work.tools.length > 0 && (
@@ -43,7 +47,7 @@ export function ArtCard({
     </Link>;
   }
 
-  return <Link href={`/art/work/${work.slug}`} className={styles.card} data-art-reveal>
+  return <Link href={href} className={styles.card} data-art-reveal>
     <div className={styles.cardImage}>
       <Image
         src={work.image}

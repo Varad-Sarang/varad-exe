@@ -15,7 +15,7 @@ type Step = {
 const siteSteps: Step[] = [
   { id: "welcome", title: "Welcome in.", copy: "This is a short walkthrough of the portfolio — where things live, and how to find your way around." },
   { id: "brand", title: "Home mark", copy: "The V> mark always brings you back to the top of the portfolio.", selector: "[data-tour='brand']", pad: 10 },
-  { id: "nav", title: "Main pages", copy: "Home, About, Projects, and Lab. Each one is its own page, not just a jump link.", selector: "[data-tour='nav']", pad: 12 },
+  { id: "nav", title: "Main pages", copy: "Home, About, Projects, Lab, and your account’s Art archive. Each page has its own link.", selector: "[data-tour='nav']", pad: 12 },
   { id: "contact", title: "Contact", copy: "When you want to reach out, this is the door. Email and socials live here.", selector: "[data-tour='contact']", pad: 10 },
   { id: "hero", title: "The introduction", copy: "Name, role, and the one-liner. This is the first impression — who this is, and what they make.", selector: "[data-tour='hero']", pad: 18 },
   { id: "about", title: "How they work", copy: "A longer note, skills, and a portrait. The human side of the page.", selector: "[data-tour='about']", pad: 16 },
@@ -28,7 +28,7 @@ const siteSteps: Step[] = [
 
 const studioSteps: Step[] = [
   { id: "studio-welcome", title: "Your studio", copy: "Everything you type here becomes the public portfolio. Drafts auto-save to your account." },
-  { id: "studio-nav", title: "The five steps", copy: "Profile, about, projects, creative work, then contact. Work through them in any order.", selector: "[data-tour='studio-nav']", pad: 12 },
+  { id: "studio-nav", title: "Your seven sections", copy: "Profile, skills, projects, creative work, your separate Art archive, services, then contact. Each section saves into your account draft.", selector: "[data-tour='studio-nav']", pad: 12 },
   { id: "studio-theme", title: "Visual system", copy: "Pick a theme, then turn on Cleaner UI if you want less chrome and more space on the live site.", selector: "[data-tour='studio-clean']", pad: 16 },
   { id: "studio-preview", title: "Live preview", copy: "The right column is a sketch of the public page. Open Preview site for the real thing.", selector: "[data-tour='studio-preview']", pad: 14 },
   { id: "studio-publish", title: "Go live", copy: "Preview stays private until you publish. Your public link is /your-username.", selector: "[data-tour='studio-publish']", pad: 12 },
@@ -36,7 +36,7 @@ const studioSteps: Step[] = [
 
 // Bumped to v2 so the updated tour shows again for people who finished v1.
 const SITE_KEY = "varad-tour-site-v2";
-const STUDIO_KEY = "varad-tour-studio-v1";
+const STUDIO_KEY = "varad-tour-studio-v2";
 
 function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;

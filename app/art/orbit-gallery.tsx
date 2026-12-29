@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { type Artwork, categoryLabel } from "./data";
 import styles from "./art.module.css";
+import { artPath } from "./art-path";
 
 const orbitCopies = 3;
 const modes = [
@@ -14,7 +15,7 @@ const modes = [
 ] as const;
 type OrbitMode = (typeof modes)[number]["id"];
 
-export default function OrbitGallery({ works }: { works: Artwork[] }) {
+export default function OrbitGallery({ works, username }: { works: Artwork[]; username?: string }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const angleRef = useRef(0);
   const dragRef = useRef<{ x: number } | null>(null);
@@ -108,7 +109,7 @@ export default function OrbitGallery({ works }: { works: Artwork[] }) {
           <span>{item.number}</span> {item.label}
         </button>)}
       </div>
-      <span className={styles.eyebrow}>{String(frames.length).padStart(2, "0")} frames · placeholders</span>
+      <span className={styles.eyebrow}>{String(frames.length).padStart(2, "0")} frames · {works.length} artworks</span>
     </div>
     <div
       ref={stageRef}
@@ -123,13 +124,13 @@ export default function OrbitGallery({ works }: { works: Artwork[] }) {
       <div className={styles.orbitCenter}>
         <span className={styles.eyebrow}>A rotating index / {modes.find((item) => item.id === mode)?.number}</span>
         <h2 id="orbit-title">Works in<br/><em>{mode === "ring" ? "orbit." : mode === "corridor" ? "motion." : "space."}</em></h2>
-        <p>Six placeholders · replace with your artwork</p>
+        <p>{works.length ? `${works.length} works in the archive` : "Add your first artwork in Studio"}</p>
       </div>
       <div className={styles.orbitFrames}>
         {frames.map((work, index) => (
           <Link
             key={`${work.slug}-${index}`}
-            href={`/art/work/${work.slug}`}
+          href={artPath(username, `/work/${work.slug}`)}
             className={styles.orbitCard}
             data-orbit-card
             aria-hidden={index >= works.length ? true : undefined}
@@ -149,7 +150,7 @@ export default function OrbitGallery({ works }: { works: Artwork[] }) {
       <button type="button" onClick={() => setPaused((value) => !value)} aria-pressed={paused}>
         <span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span> {paused ? "Resume motion" : "Pause motion"}
       </button>
-      <Link href="/art/work" className={styles.eyebrow}>Open all works ↓</Link>
+      <Link href={artPath(username, "/work")} className={styles.eyebrow}>Open all works ↓</Link>
     </div>
   </section>;
 }

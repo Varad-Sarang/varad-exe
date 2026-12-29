@@ -4,12 +4,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { servicePackages as defaultServicePackages, type ServicePackage } from "@/app/paid-works/packages";
+import { artworks as defaultArtworks, categories as artCategories, type Artwork } from "@/app/art/data";
 
 type Project = { title: string; description: string; color: string; featured: boolean; image?: string; technologies?: string[]; role?: string; year?: string; githubUrl?: string; liveUrl?: string; problem?: string; solution?: string; outcome?: string };
 type Creative = { title: string; image: string };
 type Data = {
   name: string; role: string; intro: string; about: string; skills: string[]; projects: Project[];
   profilePhoto?: string; email: string; linkedin: string; instagram: string; resumeName?: string; resumeData?: string; creatives: Creative[];
+  artworks: Artwork[];
   theme?: "terminal" | "blueprint" | "signal" | "community" | "future";
   cleanMode?: boolean;
   servicePackages: ServicePackage[];
@@ -24,10 +26,10 @@ const defaults: Data = {
     { title: "Forge", description: "Getting a new engineer from day one to shipping without the panic.", color: "yellow", featured: true },
     { title: "Goodkind", description: "A little more good in the everyday routine.", color: "blue", featured: false },
   ],
-  email: "hello@varad.exe", linkedin: "https://linkedin.com/in/varad", instagram: "https://instagram.com/varad.exe", creatives: [], servicePackages: defaultServicePackages,
+  email: "hello@varad.exe", linkedin: "https://linkedin.com/in/varad", instagram: "https://instagram.com/varad.exe", creatives: [], artworks: defaultArtworks, servicePackages: defaultServicePackages,
 };
-const sections = ["Profile", "About & skills", "Projects", "Creative work", "Paid Works", "Socials & contact"];
-const icons = ["◉", "✿", "▦", "✳", "▰", "↗"];
+const sections = ["Profile", "About & skills", "Projects", "Creative work", "Art archive", "Paid Works", "Socials & contact"];
+const icons = ["◉", "✿", "▦", "✳", "◈", "▰", "↗"];
 
 function subscribeDraft(callback: () => void) {
   window.addEventListener("varad-draft-change", callback);
@@ -87,6 +89,7 @@ export default function Admin() {
   const profileInput = useRef<HTMLInputElement>(null);
   const projectInput = useRef<HTMLInputElement>(null);
   const creativeInput = useRef<HTMLInputElement>(null);
+  const artInput = useRef<HTMLInputElement>(null);
   const resumeInput = useRef<HTMLInputElement>(null);
   const published = isPublished === "true";
   const notify = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(""), 3000); };
@@ -154,6 +157,38 @@ export default function Admin() {
     [packages[index], packages[target]] = [packages[target], packages[index]];
     update("servicePackages", packages);
   };
+  const updateArtwork = (index: number, changes: Partial<Artwork>) => {
+    update("artworks", data.artworks.map((work, itemIndex) => itemIndex === index ? { ...work, ...changes, placeholder: changes.image ? false : work.placeholder } : work));
+  };
+  const moveArtwork = (index: number, direction: number) => {
+    const next = [...data.artworks];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    update("artworks", next);
+  };
+  const addArtworks = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy(true);
+    try {
+      const additions = await Promise.all(Array.from(files).filter(file => file.type.startsWith("image/")).slice(0, 12).map(async (file, index) => ({
+        slug: `${fileTitle(file.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artwork"}-${Date.now()}-${index}`,
+        title: fileTitle(file.name), category: "digital-art" as const, tools: [], description: "Add a short description of this artwork.",
+        image: await imageData(file), alt: `Artwork: ${fileTitle(file.name)}`, featured: false, placeholder: false,
+      })));
+      if (!additions.length) { notify("Choose one or more image files for the art archive."); return; }
+      if (update("artworks", [...data.artworks, ...additions])) notify(`${additions.length} ${additions.length === 1 ? "artwork added" : "artworks added"} to your draft.`);
+    } catch (error) { notify(error instanceof Error ? error.message : "Could not add these artworks."); }
+    finally { setBusy(false); if (artInput.current) artInput.current.value = ""; }
+  };
+  const replaceArtworkImage = async (index: number, file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { notify("Choose a JPG, PNG, or WebP image."); return; }
+    setBusy(true);
+    try { updateArtwork(index, { image: await imageData(file), alt: `Artwork: ${data.artworks[index]?.title || "Untitled"}` }); }
+    catch (error) { notify(error instanceof Error ? error.message : "Could not update this artwork image."); }
+    finally { setBusy(false); }
+  };
   const uploadProfile = async (file?: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) { notify("Choose a JPG, PNG, or WebP image."); return; }
@@ -207,7 +242,7 @@ export default function Admin() {
       <header className="admin-topbar"><div><span className="crumb">WORKSPACE /</span> {sections[section]} <small className="account-public-url">PUBLIC / {typeof window === "undefined" ? "" : window.location.host}/{accountUsername}</small></div><div className="admin-actions" data-tour="studio-publish"><button type="button" className={`preview-button cleaner-topbar${data.cleanMode ? " is-on" : ""}`} data-tour="studio-clean" aria-pressed={Boolean(data.cleanMode)} onClick={() => update("cleanMode", !data.cleanMode)}>{data.cleanMode ? "Cleaner on" : "Cleaner UI"}</button><a className="preview-button" href={`/${accountUsername}?preview=draft`} target="_blank" rel="noreferrer">↗ &nbsp; Preview site</a><a className="preview-button" href={`/${accountUsername}`} target="_blank" rel="noreferrer">↗ &nbsp; Public link</a><button type="button" className="publish-button" onClick={() => save(true)}>Publish portfolio <span>↗</span></button></div></header>
       <div className="editor-layout">
         <div className="editor-column">
-        <div className="editor-heading"><div className="eyebrow">MAKE IT YOURS <span>✳</span><span className="step-count">STEP 0{section + 1} / 0{sections.length}</span></div><h1>{["Your story, first.", "The little details.", "Show what you’ve made.", "Make room for play.", "Set up your services.", "Let’s keep in touch."][section]}</h1><p>{["Start with the basics. The layout takes care of the rest.", "A few words about how you work, and the things you’re great at.", "Add several projects at once, put the best ones up front, and reorder any time.", "Add your experiments, sketches, and things made just for fun.", "Edit your Paid Works packages, starting prices, and deliverables.", "Give people a way to find you beyond this page."][section]}</p></div>
+      <div className="editor-heading"><div className="eyebrow">MAKE IT YOURS <span>✳</span><span className="step-count">STEP 0{section + 1} / 0{sections.length}</span></div><h1>{["Your story, first.", "The little details.", "Show what you’ve made.", "Make room for play.", "Curate your art archive.", "Set up your services.", "Let’s keep in touch."][section]}</h1><p>{["Start with the basics. The layout takes care of the rest.", "A few words about how you work, and the things you’re great at.", "Add several projects at once, put the best ones up front, and reorder any time.", "Add your experiments, sketches, and things made just for fun.", "Manage the artworks shown on /art: images, medium, details, order, and featured work.", "Edit your Paid Works packages, starting prices, and deliverables.", "Give people a way to find you beyond this page."][section]}</p></div>
 
           {section === 0 && <div className="form-card"><div className="form-card-head"><span>01</span><div><b>First impressions</b><small>The first thing people see on your page.</small></div><i>✳</i></div>
             <label>Your name <input value={data.name} onChange={e => update("name", e.target.value)} placeholder="Your name"/></label>
@@ -245,7 +280,25 @@ export default function Admin() {
             {!data.creatives.length && <p className="empty-state">Your gallery is waiting for its first happy accident.</p>}
           </div>}
 
-          {section === 4 && <div className="form-card paid-package-editor"><div className="form-card-head"><span>05</span><div><b>Paid Works packages</b><small>These settings are saved with your portfolio and appear after you publish.</small></div><i>▰</i></div>
+          {section === 4 && <div className="form-card"><div className="form-card-head"><span>05</span><div><b>Art archive / independent collection</b><small>This separate archive powers your public /art pages after publishing.</small></div><i>◈</i></div>
+            <input ref={artInput} hidden className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e => void addArtworks(e.target.files)}/>
+            <button type="button" className="add-project upload-projects" disabled={busy} onClick={() => artInput.current?.click()}><span>＋</span><b>{busy ? "Preparing artwork…" : "Add artwork to archive"}</b><small>Select multiple images · JPG, PNG, or WebP · images are optimized before saving</small></button>
+            <div className="artwork-edit-list">{data.artworks.map((work, index) => <article className="artwork-edit" key={work.slug}>
+              <Image src={work.image} alt="" width={88} height={112} unoptimized/>
+              <div className="artwork-edit-fields">
+                <div className="artwork-edit-title"><label>Artwork title<input value={work.title} onChange={event => updateArtwork(index, { title: event.target.value })}/></label><label>Medium<select value={work.category} onChange={event => updateArtwork(index, { category: event.target.value as Artwork["category"] })}>{artCategories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}</select></label></div>
+                <label>Description<textarea rows={2} value={work.description} onChange={event => updateArtwork(index, { description: event.target.value })}/></label>
+                <div className="artwork-edit-title"><label>Year<input value={work.year || ""} onChange={event => updateArtwork(index, { year: event.target.value })} placeholder="2026"/></label><label>Tools<input value={work.tools.join(", ")} onChange={event => updateArtwork(index, { tools: event.target.value.split(",").map(tool => tool.trim()).filter(Boolean) })} placeholder="Photoshop, After Effects"/></label></div>
+                <label className="artwork-image-replace">Replace image<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={event => void replaceArtworkImage(index, event.target.files?.[0])}/></label>
+                <div className="project-meta"><label><input type="checkbox" checked={work.featured} onChange={event => updateArtwork(index, { featured: event.target.checked })}/> Feature in archive</label><span><button type="button" aria-label={`Move ${work.title} up`} disabled={index === 0} onClick={() => moveArtwork(index, -1)}>↑</button><button type="button" aria-label={`Move ${work.title} down`} disabled={index === data.artworks.length - 1} onClick={() => moveArtwork(index, 1)}>↓</button><button type="button" onClick={() => update("artworks", data.artworks.filter((_, itemIndex) => itemIndex !== index))}>Remove</button></span></div>
+              </div>
+            </article>)}</div>
+            {!data.artworks.length && <p className="empty-state">The archive is empty. Add artwork to build your public Art page.</p>}
+            <p><a className="preview-button" href={`/${accountUsername}/art`} target="_blank" rel="noreferrer">↗ &nbsp; Open your published Art page</a></p>
+            <p className="hint"><span>✦</span> Save keeps changes in your private draft. “Publish portfolio” updates /{accountUsername}/art for visitors.</p>
+          </div>}
+
+          {section === 5 && <div className="form-card paid-package-editor"><div className="form-card-head"><span>06</span><div><b>Paid Works packages</b><small>These settings are saved with your portfolio and appear after you publish.</small></div><i>▰</i></div>
             <div className="paid-editor-note"><b>Starting prices, your call.</b><p>Final quotes can still depend on the brief, source material, integrations, revisions, and delivery requirements.</p></div>
             {data.servicePackages.map((item, index) => <article className="paid-package-edit" key={item.id || index}>
               <div className="paid-package-edit-head"><span>{String(index + 1).padStart(2,"0")} / PACKAGE</span><div><button type="button" aria-label={`Move ${item.title} up`} disabled={index === 0 || data.servicePackages[index - 1]?.category !== item.category} onClick={() => moveServicePackage(index, -1)}>↑</button><button type="button" aria-label={`Move ${item.title} down`} disabled={index === data.servicePackages.length - 1 || data.servicePackages[index + 1]?.category !== item.category} onClick={() => moveServicePackage(index, 1)}>↓</button><button type="button" onClick={() => update("servicePackages", data.servicePackages.filter((_, i) => i !== index))}>Remove package ×</button></div></div>
@@ -258,7 +311,7 @@ export default function Admin() {
             {!data.servicePackages.length && <p className="empty-state">All packages are removed. Add a package above to show services here again.</p>}
           </div>}
 
-          {section === 5 && <div className="form-card"><div className="form-card-head"><span>06</span><div><b>Good things happen when we talk</b><small>Contact details and résumé appear on your public page.</small></div><i>↗</i></div>
+          {section === 6 && <div className="form-card"><div className="form-card-head"><span>07</span><div><b>Good things happen when we talk</b><small>Contact details and résumé appear on your public page.</small></div><i>↗</i></div>
             <label>Email address <input value={data.email} onChange={e => update("email", e.target.value)} type="email" placeholder="you@example.com"/></label>
             <label>LinkedIn URL <input value={data.linkedin} onChange={e => update("linkedin", e.target.value)} placeholder="https://linkedin.com/in/you"/></label>
             <label>Instagram URL <input value={data.instagram} onChange={e => update("instagram", e.target.value)} placeholder="https://instagram.com/you"/></label>

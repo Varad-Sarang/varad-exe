@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { artworks, categories } from "./data";
+import { categories, type Artwork } from "./data";
 import { ArtCard } from "./art-card";
 import styles from "./art.module.css";
 
-export default function WorkBrowser({ initialCategory }: { initialCategory?: string }) {
+export default function WorkBrowser({ initialCategory, works, username }: { initialCategory?: string; works: Artwork[]; username?: string }) {
   const validCategory = (value?: string) =>
     categories.some((category) => category.id === value) ? value! : "all";
   const [selectedCategory, setSelectedCategory] = useState(validCategory(initialCategory));
   const listRef = useRef<HTMLOListElement>(null);
-  const filtered = artworks.filter(
+  const filtered = works.filter(
     (work) => selectedCategory === "all" || work.category === selectedCategory,
   );
 
@@ -41,7 +41,8 @@ export default function WorkBrowser({ initialCategory }: { initialCategory?: str
 
   function selectCategory(value: string) {
     setSelectedCategory(value);
-    const nextUrl = value === "all" ? "/art/work" : `/art/work?category=${value}`;
+    const root = username ? `/${encodeURIComponent(username)}/art/work` : "/art/work";
+    const nextUrl = value === "all" ? root : `${root}?category=${value}`;
     window.history.pushState(null, "", nextUrl);
   }
 
@@ -65,7 +66,7 @@ export default function WorkBrowser({ initialCategory }: { initialCategory?: str
       <ol ref={listRef} className={styles.projectList}>
         {filtered.map((work) => (
           <li key={work.slug}>
-            <ArtCard work={work} layout="project"/>
+            <ArtCard work={work} layout="project" username={username}/>
           </li>
         ))}
       </ol>
