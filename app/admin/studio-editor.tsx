@@ -227,6 +227,35 @@ export default function Admin() {
     catch (error) { notify(error instanceof Error ? error.message : "Could not update this artwork image."); }
     finally { setBusy(false); }
   };
+  const uploadArtworkVideo = async (index: number, file?: File) => {
+    if (!file) return;
+    const contentType = file.type || (file.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : file.name.toLowerCase().endsWith(".webm") ? "video/webm" : "");
+    if (!["video/mp4", "video/webm"].includes(contentType) || file.size > 250 * 1024 * 1024) { notify("Choose an MP4 or WebM under 250 MB."); return; }
+    setBusy(true);
+    try {
+      const request = async (body: object) => {
+        const response = await fetch("/api/video", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not prepare video upload.");
+        return result;
+      };
+      const { id, upload } = await request({ contentType, size: file.size });
+      let response: Response;
+      if (upload.method === "POST") {
+        const form = new FormData();
+        for (const [key, value] of Object.entries(upload.fields)) form.append(key, String(value));
+        form.append("file", file);
+        response = await fetch(upload.url, { method: "POST", body: form });
+      } else {
+        response = await fetch(upload.url, { method: "PUT", headers: upload.headers, body: file });
+      }
+      if (!response.ok) throw new Error("Video upload failed. Check storage access and try again.");
+      const result = await request({ id, contentType, title: data.artworks[index].title });
+      updateArtwork(index, { videoSrc: result.url });
+      notify("Video uploaded to your draft.");
+    } catch (error) { notify(error instanceof Error ? error.message : "Could not upload video."); }
+    finally { setBusy(false); }
+  };
   const uploadProfile = async (file?: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) { notify("Choose a JPG, PNG, or WebP image."); return; }
@@ -327,7 +356,9 @@ export default function Admin() {
                 <div className="artwork-edit-title"><label>Artwork title<input value={work.title} onChange={event => updateArtwork(index, { title: event.target.value })}/></label><label>Medium<select value={work.category} onChange={event => updateArtwork(index, { category: event.target.value as Artwork["category"] })}>{artCategories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}</select></label></div>
                 <label>Description<textarea rows={2} value={work.description} onChange={event => updateArtwork(index, { description: event.target.value })}/></label>
                 <div className="artwork-edit-title"><label>Year<input value={work.year || ""} onChange={event => updateArtwork(index, { year: event.target.value })} placeholder="2026"/></label><label>Tools<input value={work.tools.join(", ")} onChange={event => updateArtwork(index, { tools: event.target.value.split(",").map(tool => tool.trim()).filter(Boolean) })} placeholder="Photoshop, After Effects"/></label></div>
-                <label>4K video preview URL<input type="url" value={work.videoSrc || ""} onChange={event => updateArtwork(index, { videoSrc: event.target.value })} placeholder="https://your-video-host.com/film.mp4"/><small>Use a public direct MP4 or WebM URL. The original file streams without re-encoding, so 4K stays available when the host supports it.</small></label>
+                <label className="artwork-image-replace">Upload video to Neon<input type="file" accept="video/mp4,video/webm,.mp4,.webm" disabled={busy} onChange={event => { void uploadArtworkVideo(index, event.target.files?.[0]); event.target.value = ""; }}/><small>MP4 or WebM, up to 250 MB. Original resolution is preserved.</small></label>
+                {work.videoSrc && <button type="button" onClick={() => updateArtwork(index, { videoSrc: "" })}>Remove video preview</button>}
+                <label>Video preview URL<input value={work.videoSrc || ""} onChange={event => updateArtwork(index, { videoSrc: event.target.value })} placeholder="https://your-video-host.com/film.mp4"/><small>Uploaded videos appear here automatically. You can also use a direct video URL.</small></label>
                 <label>Google Drive link<input type="url" value={work.driveUrl || ""} onChange={event => updateArtwork(index, { driveUrl: event.target.value })} placeholder="https://drive.google.com/…"/><small>Optional shared folder or source file for this artwork.</small></label>
                 <label className="artwork-image-replace">Replace image<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={event => void replaceArtworkImage(index, event.target.files?.[0])}/></label>
                 <div className="project-meta"><label><input type="checkbox" checked={work.featured} onChange={event => updateArtwork(index, { featured: event.target.checked })}/> Feature in archive</label><span><button type="button" aria-label={`Move ${work.title} up`} disabled={index === 0} onClick={() => moveArtwork(index, -1)}>↑</button><button type="button" aria-label={`Move ${work.title} down`} disabled={index === data.artworks.length - 1} onClick={() => moveArtwork(index, 1)}>↓</button><button type="button" onClick={() => update("artworks", data.artworks.filter((_, itemIndex) => itemIndex !== index))}>Remove</button></span></div>
