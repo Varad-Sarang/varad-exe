@@ -61,16 +61,41 @@ function subscribePublished(callback: () => void) {
   return () => { window.removeEventListener("varad-published-change", callback); window.removeEventListener("storage", callback); };
 }
 function readPublished() { const username = activeUsername(); return getLocalValue(`varad-published:${username}`) || (username === "varad" ? getLocalValue("varad-published") : null) || "false"; }
-function imageData(file: File): Promise<string> {
-  return createImageBitmap(file).then(bitmap => {
+async function uploadMediaBlob(blob: Blob, filename: string): Promise<string> {
+  const form = new FormData();
+  form.append("file", blob, filename);
+  const response = await fetch("/api/media", { method: "POST", body: form });
+  const result = await response.json() as { url?: string; error?: string };
+  if (!response.ok || !result.url) throw new Error(result.error || "Could not upload this image.");
+  return result.url;
+}
+async function imageData(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  try {
     const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    return canvas.toDataURL("image/jpeg", 0.78);
-  });
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not prepare this image.")), "image/jpeg", 0.78));
+    return uploadMediaBlob(blob, `${fileTitle(file.name)}.jpg`);
+  } finally { bitmap.close(); }
+}
+async function migrateInlineImages(value: Data): Promise<Data> {
+  let changed = false;
+  const migrate = async (source?: string) => {
+    if (!source?.startsWith("data:image/")) return source;
+    const blob = await fetch(source).then(response => response.blob());
+    const url = await uploadMediaBlob(blob, "portfolio-image.jpg");
+    changed = true;
+    return url;
+  };
+  const migrateRequired = async (source: string) => (await migrate(source)) || source;
+  const profilePhoto = await migrate(value.profilePhoto);
+  const projects = await Promise.all(value.projects.map(async project => ({ ...project, image: await migrate(project.image) })));
+  const creatives = await Promise.all(value.creatives.map(async creative => ({ ...creative, image: await migrateRequired(creative.image) })));
+  const artworks = await Promise.all(value.artworks.map(async artwork => ({ ...artwork, image: await migrateRequired(artwork.image) })));
+  return changed ? { ...value, profilePhoto, projects, creatives, artworks } : value;
 }
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -118,11 +143,17 @@ export default function Admin() {
       const local = localDraft || localPublished;
       const wasPublished = Boolean(localPublished);
       const accountDefaults = { ...defaults, name: username.replace(/-/g, " ").replace(/\b\w/g, letter => letter.toUpperCase()), email: account.email || defaults.email };
-      const content = remote.draft || (local ? JSON.parse(local) as Data : accountDefaults);
-      writeDraft({ ...defaults, ...content });
+      const content = { ...defaults, ...(remote.draft || (local ? JSON.parse(local) as Data : accountDefaults)) };
+      let prepared = content;
+      try { prepared = await migrateInlineImages(content); }
+      catch { notify("Some older images could not be moved into media storage. Try opening Studio again when your connection is stable."); }
+      writeDraft(prepared);
       setLocalValue(`varad-published:${username}`, String(remote.published || (!remote.draft && wasPublished)));
       window.dispatchEvent(new Event("varad-published-change"));
-      if (!remote.draft && local) await fetch("/api/portfolio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: content, publish: wasPublished }) });
+      if ((!remote.draft && local) || prepared !== content) {
+        const migratedResponse = await fetch("/api/portfolio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: prepared, publish: !remote.draft && wasPublished }) });
+        if (!migratedResponse.ok) notify("Images moved, but the draft needs a manual save.");
+      }
       if (active) setReady(true);
     }).catch(() => { if (active) { notify("Could not load your saved portfolio. Check your connection and refresh."); setReady(true); } });
     return () => { active = false; };
@@ -289,7 +320,7 @@ export default function Admin() {
 
           {section === 4 && <div className="form-card"><div className="form-card-head"><span>05</span><div><b>Art archive / independent collection</b><small>This separate archive powers your public /art pages after publishing.</small></div><i>◈</i></div>
             <input ref={artInput} hidden className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e => void addArtworks(e.target.files)}/>
-            <button type="button" className="add-project upload-projects" disabled={busy} onClick={() => artInput.current?.click()}><span>＋</span><b>{busy ? "Preparing artwork…" : "Add artwork to archive"}</b><small>Select multiple images · JPG, PNG, or WebP · images are optimized before saving</small></button>
+            <button type="button" className="add-project upload-projects" disabled={busy} onClick={() => artInput.current?.click()}><span>＋</span><b>{busy ? "Preparing artwork…" : "Add artwork to archive"}</b><small>Select multiple images · JPG, PNG, or WebP · optimized files save to account media storage</small></button>
             <div className="artwork-edit-list">{data.artworks.map((work, index) => <article className="artwork-edit" key={work.slug}>
               <Image src={work.image} alt="" width={88} height={112} unoptimized/>
               <div className="artwork-edit-fields">

@@ -54,6 +54,7 @@ async function ensureDatabase() {
     await pool.query(`CREATE TABLE IF NOT EXISTS portfolio_sessions (token_hash TEXT PRIMARY KEY, username TEXT NOT NULL REFERENCES portfolio_accounts(username) ON UPDATE CASCADE ON DELETE CASCADE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
     await pool.query(`CREATE INDEX IF NOT EXISTS portfolio_sessions_username_idx ON portfolio_sessions(username, created_at DESC)`);
     await pool.query(`CREATE TABLE IF NOT EXISTS portfolio_content (username TEXT PRIMARY KEY REFERENCES portfolio_accounts(username) ON UPDATE CASCADE ON DELETE CASCADE, draft JSONB, published JSONB)`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS portfolio_media (id TEXT PRIMARY KEY, username TEXT NOT NULL REFERENCES portfolio_accounts(username) ON UPDATE CASCADE ON DELETE CASCADE, content_type TEXT NOT NULL, bytes BYTEA NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
     await pool.query(`CREATE TABLE IF NOT EXISTS portfolio_settings (setting TEXT PRIMARY KEY, value TEXT NOT NULL)`);
     const count = await pool.query<{ count: string }>("SELECT count(*)::text AS count FROM portfolio_accounts");
     if (count.rows[0]?.count === "0") {
@@ -298,6 +299,40 @@ export async function savePortfolio(usernameInput: string, data: unknown, publis
     store.portfolios[username] = record;
     await write(store);
   });
+}
+
+export async function savePortfolioMedia(usernameInput: string, contentType: string, bytes: Buffer) {
+  const username = normalizeUsername(usernameInput);
+  const id = randomBytes(18).toString("hex");
+  if (pool) {
+    await ensureDatabase();
+    await pool.query("INSERT INTO portfolio_media(id,username,content_type,bytes) SELECT $1,username,$3,$4 FROM portfolio_accounts WHERE username=$2", [id, username, contentType, bytes]);
+    return id;
+  }
+  const store = await read();
+  if (!store.accounts[username]) throw new Error("Account not found.");
+  const mediaDirectory = path.join(dataDirectory, "media");
+  await mkdir(mediaDirectory, { recursive: true });
+  await writeFile(path.join(mediaDirectory, `${id}.bin`), bytes, { mode: 0o600 });
+  await writeFile(path.join(mediaDirectory, `${id}.json`), JSON.stringify({ username, contentType }), { mode: 0o600 });
+  return id;
+}
+
+export async function getPortfolioMedia(usernameInput: string, id: string) {
+  const username = normalizeUsername(usernameInput);
+  if (!/^[a-f0-9]{36}$/.test(id)) return null;
+  if (pool) {
+    await ensureDatabase();
+    const result = await pool.query<{ content_type: string; bytes: Buffer }>("SELECT content_type,bytes FROM portfolio_media WHERE id=$1 AND username=$2", [id, username]);
+    const record = result.rows[0];
+    return record ? { contentType: record.content_type, bytes: record.bytes } : null;
+  }
+  try {
+    const mediaDirectory = path.join(dataDirectory, "media");
+    const metadata = JSON.parse(await readFile(path.join(mediaDirectory, `${id}.json`), "utf8")) as { username?: string; contentType?: string };
+    if (metadata.username !== username || !metadata.contentType) return null;
+    return { contentType: metadata.contentType, bytes: await readFile(path.join(mediaDirectory, `${id}.bin`)) };
+  } catch { return null; }
 }
 
 export async function setAccountUsername(oldUsername: string, newUsernameInput: string) {
