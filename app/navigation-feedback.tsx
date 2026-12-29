@@ -1,21 +1,39 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 export default function NavigationFeedback() {
   const pathname = usePathname();
   const previousPath = useRef(pathname);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const revealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const safetyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const clearTimers = useCallback(() => {
+    if (revealTimer.current) clearTimeout(revealTimer.current);
+    if (safetyTimer.current) clearTimeout(safetyTimer.current);
+    revealTimer.current = null;
+    safetyTimer.current = null;
+  }, []);
+
+  const beginNavigation = useCallback(() => {
+    clearTimers();
+    setLoading(false);
+    revealTimer.current = setTimeout(() => {
+      if (document.querySelector(".portfolio-loading")) return;
+      setLoading(true);
+      safetyTimer.current = setTimeout(() => setLoading(false), 30000);
+    }, 420);
+  }, [clearTimers]);
 
   useEffect(() => {
     if (previousPath.current !== pathname) {
       previousPath.current = pathname;
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setLoading(false), 220);
+      clearTimers();
+      setLoading(false);
     }
-  }, [pathname]);
+  }, [clearTimers, pathname]);
 
   useEffect(() => {
     function handleClick(event: MouseEvent) {
@@ -26,23 +44,19 @@ export default function NavigationFeedback() {
       if (!(anchor instanceof HTMLAnchorElement) || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
       const destination = new URL(anchor.href, window.location.href);
       if (destination.origin !== window.location.origin || destination.pathname === window.location.pathname) return;
-      setLoading(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setLoading(false), 30000);
+      beginNavigation();
     }
     function handleHistoryNavigation() {
-      setLoading(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setLoading(false), 30000);
+      if (window.location.pathname !== previousPath.current) beginNavigation();
     }
     document.addEventListener("click", handleClick);
     window.addEventListener("popstate", handleHistoryNavigation);
     return () => {
       document.removeEventListener("click", handleClick);
       window.removeEventListener("popstate", handleHistoryNavigation);
-      if (timer.current) clearTimeout(timer.current);
+      clearTimers();
     };
-  }, []);
+  }, [beginNavigation, clearTimers]);
 
   if (!loading) return null;
   return <div className="navigation-feedback" role="status" aria-live="polite"><span className="navigation-feedback-track"><i/></span><span className="navigation-feedback-label"><i/> Opening page</span></div>;

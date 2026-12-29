@@ -1,0 +1,30 @@
+.cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0;
+  mix-blend-mode: difference;
+}
+.cursor[data-visible] { opacity: 1; }
+.cursor span {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1px solid white;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: width .18s ease, height .18s ease, background .18s ease;
+}
+.cursor[data-kind="action"] span {
+  width: 32px;
+  height: 32px;
+  background: #ffffff30;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :global([data-cursor-active]):has(.cursor),
+  :global([data-cursor-active]):has(.cursor) :where(a, button, summary) { cursor: none; }
+}

@@ -17,7 +17,7 @@ type SessionAccount = Pick<Account, "username" | "email">;
 
 const dataDirectory = process.env.PORTFOLIO_DATA_DIR || path.join(process.cwd(), ".data");
 const file = path.join(dataDirectory, "portfolio.json");
-const reservedUsernames = new Set(["account", "admin", "api", "about", "contact", "projects", "playground", "favicon.ico", "robots.txt", "sitemap.xml"]);
+const reservedUsernames = new Set(["account", "admin", "api", "about", "art", "contact", "projects", "playground", "paid-works", "favicon.ico", "robots.txt", "sitemap.xml"]);
 const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 30_000 }) : null;
 let schemaReady: Promise<void> | null = null;
 let queue: Promise<unknown> = Promise.resolve();

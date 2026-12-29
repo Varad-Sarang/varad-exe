@@ -45,7 +45,7 @@ function reducedMotion() {
 export default function SiteTour() {
   const pathname = usePathname();
   const studio = pathname === "/admin";
-  const skip = pathname === "/account";
+  const skip = pathname === "/account" || pathname === "/art" || pathname.startsWith("/art/");
   const steps = studio ? studioSteps : siteSteps;
   const storageKey = studio ? STUDIO_KEY : SITE_KEY;
   const [active, setActive] = useState(false);
