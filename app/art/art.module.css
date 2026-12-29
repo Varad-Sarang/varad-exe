@@ -483,15 +483,18 @@
 .carouselControls button:hover, .carouselControls button:focus-visible { border-color: var(--art-accent); color: var(--art-accent); }
 .carouselControls button:focus-visible { outline: 2px solid var(--art-accent); outline-offset: 3px; }
 .workOrbitStage { position: relative; height: clamp(380px, 39vw, 510px); overflow: hidden; perspective: 1250px; transform-style: preserve-3d; isolation: isolate; border-block: 1px solid var(--art-line); background: radial-gradient(ellipse at center, #c7ed8c0c, transparent 56%), radial-gradient(#c7ed8c0c .7px, transparent .8px); background-size: auto, 14px 14px; }
-.workOrbitTrack { position: absolute; inset: 0; transform-style: preserve-3d; }
+.workOrbitStage::after { position: absolute; z-index: 0; top: -55%; left: -35%; width: 72%; height: 210%; content: ""; pointer-events: none; background: linear-gradient(90deg, transparent, #d7edff08 45%, #c7ed8c0d 52%, transparent); filter: blur(28px); transform: rotate(18deg); animation: orbitAmbientSweep 18s ease-in-out infinite alternate; }
+.workOrbitTrack { position: absolute; z-index: 1; inset: 0; transform-style: preserve-3d; }
 .workOrbitCard { position: absolute; top: 50%; left: 50%; display: block; width: clamp(148px, 21vw, 282px); color: var(--art-text); text-decoration: none; transform: translate(-50%, -50%); transform-style: preserve-3d; transform-origin: center; will-change: transform, filter, opacity; }
 .workOrbitCard:focus-visible { outline: 2px solid var(--art-accent); outline-offset: 5px; }
-.workOrbitCard::before { position: absolute; z-index: 0; inset: -8px; border-radius: 12px; background: linear-gradient(95deg, transparent 5%, #69c9ff5c 48%, #c7ed8c72 52%, transparent 95%); content: ""; filter: blur(18px); opacity: 0; pointer-events: none; transform: scaleX(1.7); transition: opacity .3s ease .12s, filter .3s ease .12s; }
-.workOrbitImage { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border: 1px solid #ffffff50; border-radius: 7px; background: linear-gradient(145deg, #242824, #101211 68%); box-shadow: 0 24px 54px #0009, inset 0 0 0 1px #ffffff12; }
-.workOrbitImage::after { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(118deg, #ffffff38 0%, #ffffff0d 14%, transparent 34% 72%, #c7ed8c17 100%); content: ""; pointer-events: none; mix-blend-mode: screen; transition: opacity .3s ease .12s, filter .3s ease .12s; }
-.workOrbitStage[data-effect="glass"] .workOrbitCard::before { opacity: calc(var(--glass-strength, 0) * .82); }
-.workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage::after { opacity: calc(.45 + var(--glass-strength, 0) * .45); filter: blur(calc(var(--glass-strength, 0) * 1.2px)); }
-.workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage { border-color: #d8f6ff80; box-shadow: 0 24px 54px #0009, inset 0 0 0 1px #ffffff20, 0 0 24px #aee9ff1a; }
+.workOrbitCard::before { position: absolute; z-index: 0; inset: -10px; border-radius: 16px; background: linear-gradient(95deg, transparent 5%, #69c9ff72 48%, #c7ed8c8c 52%, transparent 95%); content: ""; filter: blur(20px); opacity: 0; pointer-events: none; transform: scaleX(1.6); transition: opacity .5s ease, filter .5s ease; }
+.workOrbitImage { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border: 1px solid #ffffff50; border-radius: 10px; background: linear-gradient(145deg, #242824, #101211 68%); box-shadow: 0 24px 54px #0009, inset 0 0 0 1px #ffffff12; }
+.workOrbitImage::before { position: absolute; z-index: 2; inset: -45% -80%; border-radius: inherit; background: linear-gradient(104deg, transparent 43%, #e8f8ff08 46%, #e8f8ff42 49.5%, #ffffff0d 53%, transparent 57%); content: ""; opacity: 0; pointer-events: none; transform: translateX(-44%) rotate(14deg); }
+.workOrbitImage::after { position: absolute; z-index: 1; inset: 0; border-radius: inherit; background: linear-gradient(118deg, #ffffff3d 0%, #ffffff13 12%, transparent 32% 68%, #c7ed8c20 100%); content: ""; pointer-events: none; mix-blend-mode: screen; transition: opacity .4s ease, filter .4s ease; }
+.workOrbitStage[data-effect="glass"] .workOrbitCard::before { opacity: calc(.12 + (1 - var(--glass-strength, 0)) * .5); }
+.workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage::before { opacity: calc(.2 + (1 - var(--glass-strength, 0)) * .42); animation: orbitGlassRefraction 5.4s cubic-bezier(.45,.05,.55,.95) infinite; }
+.workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage::after { opacity: calc(.44 + (1 - var(--glass-strength, 0)) * .34); filter: blur(calc(var(--glass-strength, 0) * 1.4px)); }
+.workOrbitStage[data-effect="glass"] .workOrbitCard .workOrbitImage { border-color: #d8f6ff8a; box-shadow: 0 26px 58px #000a, inset 0 0 0 1px #ffffff2b, inset 0 0 28px #d9f5ff0b, 0 0 26px #aee9ff24; }
 .workOrbitImage img { object-fit: contain; transition: filter .3s ease; }
 .workOrbitCard:hover .workOrbitImage img, .workOrbitCard:focus-visible .workOrbitImage img { filter: brightness(1.12) saturate(1.08); }
 .workOrbitCaption { position: absolute; right: 1px; bottom: 1px; left: 1px; display: grid; gap: 4px; padding: 36px 13px 13px; border-radius: 0 0 6px 6px; background: linear-gradient(0deg, #090b0af2, #090b0acc 58%, transparent); }
@@ -499,6 +502,8 @@
 .workOrbitCaption strong { color: #fff; font: 600 clamp(17px, 1.9vw, 24px)/1.12 "Tektur", "Inter", sans-serif; letter-spacing: -.025em; text-wrap: balance; }
 .workOrbitCaption i { color: var(--art-accent); font: normal 11px/1.3 "Space Mono", monospace; }
 .workOrbitHint { position: absolute; z-index: 1; right: 0; bottom: 12px; left: 0; color: var(--art-muted); font: 400 11px/1.4 "Space Mono", monospace; letter-spacing: .05em; text-align: center; text-transform: uppercase; pointer-events: none; }
+@keyframes orbitAmbientSweep { from { transform: translateX(-5%) rotate(18deg); opacity: .45; } to { transform: translateX(190%) rotate(18deg); opacity: 1; } }
+@keyframes orbitGlassRefraction { 0%, 12% { transform: translateX(-44%) rotate(14deg); } 72%, 100% { transform: translateX(44%) rotate(14deg); } }
 
 @media (max-width: 900px) {
   .shell { width: calc(100% - 40px); }
@@ -555,6 +560,7 @@
   .art [data-art-reveal][data-reveal-state="visible"] { opacity: 1; filter: none; transform: none; }
   .art [data-art-reveal][data-reveal-state] { transition: none; }
   .projectImage img, .filters button, .nav a::after, .switch, .projectCopy h2, .workOrbitImage img { transition: none; }
+  .workOrbitStage::after, .workOrbitStage[data-effect="glass"] .workOrbitImage::before { animation: none; }
   .projectList li, .orbitImage img { transition: none; }
   .orbitFooter button { transition: none; }
 }

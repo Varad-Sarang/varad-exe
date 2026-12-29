@@ -14,7 +14,7 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
   const [selectedCategory, setSelectedCategory] = useState(validCategory(initialCategory));
   const [paused, setPaused] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const [glassMode, setGlassMode] = useState(false);
+  const [glassMode, setGlassMode] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [turn, setTurn] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -101,7 +101,7 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
       <p className={styles.resultLine} aria-live="polite">{String(filtered.length).padStart(2, "0")} {filtered.length === 1 ? "work" : "works"}<span> · Rotating collection</span></p>
       {frames.length > 1 && <div className={styles.carouselControls} aria-label="Work carousel controls">
         <button type="button" aria-label="Rotate works left" onClick={() => turnCarousel(-1)}>←</button>
-        <button type="button" aria-pressed={glassMode} onClick={() => setGlassMode((value) => !value)}>{glassMode ? "Glass on" : "Glass"}</button>
+        <button type="button" aria-pressed={glassMode} onClick={() => setGlassMode((value) => !value)}>{glassMode ? "Lucid glass" : "Clear"}</button>
         <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)}>{reducedMotion ? "Motion reduced" : paused ? "Resume" : "Pause"}</button>
         <button type="button" aria-label="Rotate works right" onClick={() => turnCarousel(1)}>→</button>
       </div>}
