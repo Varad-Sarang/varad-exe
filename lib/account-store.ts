@@ -18,7 +18,21 @@ type SessionAccount = Pick<Account, "username" | "email">;
 const dataDirectory = process.env.PORTFOLIO_DATA_DIR || path.join(process.cwd(), ".data");
 const file = path.join(dataDirectory, "portfolio.json");
 const reservedUsernames = new Set(["account", "admin", "api", "about", "art", "contact", "projects", "playground", "paid-works", "favicon.ico", "robots.txt", "sitemap.xml"]);
-const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 30_000 }) : null;
+function databaseConnectionString(value: string) {
+  try {
+    const url = new URL(value);
+    const sslmode = url.searchParams.get("sslmode");
+    if (["prefer", "require", "verify-ca"].includes(sslmode || "")) {
+      url.searchParams.set("sslmode", "verify-full");
+      return url.toString();
+    }
+  } catch {
+    // Leave non-URL connection strings untouched for pg to validate.
+  }
+  return value;
+}
+const databaseUrl = process.env.DATABASE_URL;
+const pool = databaseUrl ? new Pool({ connectionString: databaseConnectionString(databaseUrl), max: 5, idleTimeoutMillis: 30_000 }) : null;
 let schemaReady: Promise<void> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
