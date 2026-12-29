@@ -66,11 +66,9 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
         if (hoveredIndex !== null) {
           const focusedAngle = angleRef.current + hoveredIndex / cards.length * TAU;
           const correction = Math.atan2(Math.sin(-focusedAngle), Math.cos(-focusedAngle));
-          if (Math.abs(correction) < .018) {
-            // Treat hover as a one-shot nudge. A stationary pointer must not
-            // keep pulling every card that later passes beneath it to center.
-            setHoveredIndex(null);
-          } else {
+          if (Math.abs(correction) > .003) {
+            // Keep the chosen work pinned at the front until the pointer exits
+            // or the user deliberately moves over another card.
             angleRef.current += correction * (1 - Math.exp(-elapsed / 190));
           }
         } else if (previousTime) angleRef.current += elapsed * TAU / 84000;
@@ -117,7 +115,7 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
       onPointerLeave={() => setHoveredIndex(null)}
       onPointerMove={(event) => {
         const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-work-orbit-card]");
-        setHoveredIndex(target ? Number(target.dataset.workIndex) : null);
+        if (target) setHoveredIndex(Number(target.dataset.workIndex));
       }}
       onFocusCapture={(event) => { const card = (event.target as HTMLElement).closest<HTMLElement>("[data-work-orbit-card]"); setHoveredIndex(card ? Number(card.dataset.workIndex) : null); }}
       onBlurCapture={(event) => { const nextTarget = event.relatedTarget; if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setHoveredIndex(null); }}
