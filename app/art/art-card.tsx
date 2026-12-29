@@ -29,6 +29,7 @@ export function ArtCard({
           alt={work.alt}
           fill
           sizes="(max-width: 760px) 100vw, 55vw"
+          unoptimized
         />
       </div>
       <div className={styles.projectPlaceholder}>
@@ -56,6 +57,7 @@ export function ArtCard({
         width={600}
         height={800}
         sizes="(max-width: 600px) 48vw, (max-width: 900px) 33vw, (max-width: 1200px) 25vw, 20vw"
+        unoptimized
       />
       {work.placeholder && <span className={styles.gridPlaceholder}>Placeholder</span>}
     </div>

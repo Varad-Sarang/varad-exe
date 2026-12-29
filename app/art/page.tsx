@@ -26,7 +26,7 @@ async function ArtHomeContent({ username }: { username?: string }) {
       <div className={styles.highlights}>{categories.map((category) => {
         const cover = artworks.find((work) => work.category === category.id);
         return <Link key={category.id} href={`${root}/work?category=${category.id}`}>
-          <span className={styles.highlightImage}>{cover ? <Image src={cover.image} alt="" width={96} height={128} sizes="64px"/> : category.label.slice(0, 1)}</span>
+          <span className={styles.highlightImage}>{cover ? <Image src={cover.image} alt="" width={96} height={128} sizes="64px" unoptimized/> : category.label.slice(0, 1)}</span>
           <span>{category.label}</span>
         </Link>;
       })}</div>

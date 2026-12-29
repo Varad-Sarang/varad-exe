@@ -7,7 +7,7 @@ import { type Artwork, categoryLabel } from "./data";
 import styles from "./art.module.css";
 import { artPath } from "./art-path";
 
-const orbitCopies = 3;
+const orbitLimit = 16;
 const modes = [
   { id: "ring", label: "Ring", number: "01" },
   { id: "corridor", label: "Corridor", number: "02" },
@@ -22,7 +22,8 @@ export default function OrbitGallery({ works, username }: { works: Artwork[]; us
   const [paused, setPaused] = useState(false);
   const [mode, setMode] = useState<OrbitMode>("ring");
 
-  const frames = Array.from({ length: works.length * orbitCopies }, (_, index) => works[index % works.length]);
+  const orbitWorks = [...works.filter((work) => work.featured), ...works.filter((work) => !work.featured)].slice(0, orbitLimit);
+  const frames = orbitWorks;
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -109,7 +110,7 @@ export default function OrbitGallery({ works, username }: { works: Artwork[]; us
           <span>{item.number}</span> {item.label}
         </button>)}
       </div>
-      <span className={styles.eyebrow}>{String(frames.length).padStart(2, "0")} frames · {works.length} artworks</span>
+      <span className={styles.eyebrow}>{frames.length} in orbit · {works.length} in archive</span>
     </div>
     <div
       ref={stageRef}
@@ -133,12 +134,10 @@ export default function OrbitGallery({ works, username }: { works: Artwork[]; us
           href={artPath(username, `/work/${work.slug}`)}
             className={styles.orbitCard}
             data-orbit-card
-            aria-hidden={index >= works.length ? true : undefined}
-            tabIndex={index >= works.length ? -1 : undefined}
-            aria-label={index < works.length ? `Open ${work.title}, ${categoryLabel(work.category)}` : undefined}
+            aria-label={`Open ${work.title}, ${categoryLabel(work.category)}`}
           >
             <span className={styles.orbitImage}>
-              <Image src={work.image} alt="" fill sizes="(max-width: 600px) 54px, 88px" />
+              <Image src={work.image} alt="" fill sizes="(max-width: 600px) 54px, 88px" unoptimized />
             </span>
             <span className={styles.orbitCaption}>{categoryLabel(work.category)}</span>
           </Link>
