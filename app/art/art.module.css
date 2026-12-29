@@ -393,7 +393,8 @@
 }
 
 .orbitSection { margin-top: 0; padding: var(--art-space-2) 0 var(--art-space-3); border-top: 1px solid var(--art-line); border-bottom: 1px solid var(--art-line); overflow: hidden; }
-.orbitHeader, .orbitFooter { display: flex; align-items: center; justify-content: space-between; gap: var(--art-space-2); }
+.orbitHeader { display: flex; align-items: center; justify-content: space-between; gap: var(--art-space-2); }
+.orbitFooter { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--art-space-2); }
 .orbitHeader { min-height: 44px; }
 .orbitHeader > .eyebrow, .orbitFooter > .eyebrow { margin: 0; }
 .orbitModes { display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--art-line); border-radius: 999px; background: #161816; }
@@ -427,7 +428,9 @@
 .orbitFooter button span { margin-right: 5px; color: var(--art-accent); }
 .orbitFooter button:hover, .orbitFooter button:focus-visible { border-color: var(--art-accent); color: var(--art-accent); }
 .orbitFooter a { color: var(--art-text); text-decoration: none; }
+.orbitFooter a { justify-self: end; }
 .orbitFooter a:hover { color: var(--art-accent); }
+.orbitFooter button:focus-visible, .orbitModes button:focus-visible, .orbitFooter a:focus-visible { outline: 2px solid var(--art-accent); outline-offset: 3px; }
 .art[data-scroll-ready="true"] [data-art-reveal][data-reveal-state="waiting"] { opacity: 0; filter: blur(4px); transform: translate3d(0, 24px, 0); }
 .art [data-art-reveal][data-reveal-state] { transition: opacity 680ms cubic-bezier(.2,.7,.2,1) var(--art-reveal-delay, 0ms), transform 680ms cubic-bezier(.2,.7,.2,1) var(--art-reveal-delay, 0ms), filter 680ms cubic-bezier(.2,.7,.2,1) var(--art-reveal-delay, 0ms); }
 .art [data-art-reveal][data-reveal-state="visible"] { opacity: 1; filter: none; transform: none; }
@@ -541,7 +544,7 @@
   .orbitFooter button { transition: none; }
 }
 @media (max-width: 600px) {
-  .orbitSection { margin-top: var(--art-space-4); }
+  .orbitSection { margin-top: 0; }
   .orbitHeader { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
   .orbitHeader > .eyebrow:last-child { display: none; }
   .orbitModes { grid-row: 2; grid-column: 1 / -1; width: fit-content; max-width: 100%; }
@@ -550,12 +553,13 @@
   .orbitCard { width: 54px; }
   .orbitCenter { width: 76%; }
   .orbitCenter h2 { font-size: clamp(34px, 9vw, 48px); }
-  .orbitFooter { align-items: center; flex-wrap: wrap; row-gap: var(--art-space-1); }
-  .orbitFooter > .eyebrow:first-child { width: 100%; }
+  .orbitFooter { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--art-space-1); }
+  .orbitFooter > .eyebrow:first-child { grid-column: 1 / -1; }
+  .orbitFooter button { grid-column: 2; justify-self: center; }
+  .orbitFooter a { grid-column: 3; justify-self: end; }
   .orbitStage::before { width: 94%; height: 55%; }
   .orbitStage::after { width: 74%; height: 42%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .orbitModes button, .orbitStage::before, .orbitStage::after { transition: none; }
-  .orbitFooter button { display: none; }
 }
