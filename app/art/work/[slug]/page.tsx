@@ -8,6 +8,7 @@ import MediaViewer from "../../media-viewer";
 import styles from "../../art.module.css";
 import { artPath } from "../../art-path";
 import { getPublishedArtworks } from "../../public-artworks";
+import { ArtLoading } from "../../art-loading";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -41,7 +42,7 @@ async function WorkDetailContent({ slug, username }: { slug: string; username?: 
 }
 
 export function ArtWorkDetailPage({ slug, username }: { slug: string; username?: string }) {
-  return <Suspense fallback={<p className={styles.muted}>Opening artwork…</p>}><WorkDetailContent slug={slug} username={username}/></Suspense>;
+  return <Suspense fallback={<ArtLoading/>}><WorkDetailContent slug={slug} username={username}/></Suspense>;
 }
 
 export default async function WorkDetail({ params }: Props) {

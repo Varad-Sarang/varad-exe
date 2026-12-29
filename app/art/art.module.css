@@ -563,3 +563,43 @@
 @media (prefers-reduced-motion: reduce) {
   .orbitModes button, .orbitStage::before, .orbitStage::after { transition: none; }
 }
+
+.routeLoading {
+  min-height: clamp(430px, 58vw, 700px);
+  display: grid;
+  grid-template-rows: auto minmax(300px, 1fr) auto;
+  gap: var(--art-space-2);
+  padding: var(--art-space-3) 0;
+  overflow: hidden;
+  animation: artLoadingReveal .18s ease .28s both;
+}
+.routeLoadingHead, .routeLoadingFoot { display: flex; align-items: center; justify-content: space-between; gap: var(--art-space-2); }
+.routeLoadingHead > span:last-child, .routeLoadingFoot { color: var(--art-muted); font: 400 13px/1.5 "Space Mono", monospace; }
+.routeLoadingHead .eyebrow { margin: 0; }
+.routeLoadingStage { position: relative; min-height: 300px; overflow: hidden; background: radial-gradient(ellipse at center, #c7ed8c0a, transparent 60%), radial-gradient(#c7ed8c0c .7px, transparent .8px); background-size: auto, 12px 12px; }
+.routeLoadingRing, .routeLoadingRingInner { position: absolute; top: 50%; left: 50%; width: min(78%, 900px); height: 56%; border: 1px solid #c7ed8c35; border-radius: 50%; transform: translate(-50%, -50%) rotateX(65deg); }
+.routeLoadingRingInner { width: min(60%, 690px); height: 42%; border-style: dashed; border-color: #c7ed8c22; transform: translate(-50%, -50%) rotateX(65deg) rotateZ(28deg); }
+.routeLoadingFrames { position: absolute; inset: 0; transform-style: preserve-3d; animation: artLoadingOrbit 26s linear infinite; }
+.routeLoadingFrames i { position: absolute; top: 50%; left: 50%; width: clamp(42px, 5vw, 66px); aspect-ratio: 3 / 4; border: 1px solid #c7ed8c3b; background: linear-gradient(145deg, #c7ed8c25, #ffffff08 55%, #ffffff03); box-shadow: 0 10px 24px #0004; transform: translate(-50%, -50%) rotate(calc(var(--frame-index) * 30deg)) translateY(clamp(-250px, -24vw, -125px)) rotate(calc(var(--frame-index) * -30deg)); }
+.routeLoadingCenter { position: absolute; top: 50%; left: 50%; display: grid; justify-items: center; gap: var(--art-space-2); width: min(80%, 280px); color: var(--art-text); transform: translate(-50%, -50%); }
+.routeLoadingCenter b { font: 600 clamp(20px, 3vw, 28px)/1.1 "Inter", Arial, sans-serif; letter-spacing: -.04em; }
+.routeLoadingDot { width: 9px; height: 9px; border-radius: 50%; background: var(--art-accent); box-shadow: 0 0 20px #c7ed8c90; animation: artLoadingPulse 1.6s ease-in-out infinite; }
+.routeLoadingBar { display: block; width: 150px; height: 2px; overflow: hidden; background: var(--art-line); }
+.routeLoadingBar::after { display: block; width: 34%; height: 100%; background: var(--art-accent); content: ""; animation: artLoadingScan 1.3s ease-in-out infinite; }
+.routeLoadingFoot { padding-top: var(--art-space-2); border-top: 1px solid var(--art-line); text-transform: uppercase; letter-spacing: .04em; }
+@keyframes artLoadingOrbit { to { transform: rotate(1turn); } }
+@keyframes artLoadingPulse { 50% { opacity: .42; transform: scale(.72); } }
+@keyframes artLoadingScan { from { transform: translateX(-110%); } to { transform: translateX(410%); } }
+@keyframes artLoadingReveal { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+@media (max-width: 600px) {
+  .routeLoading { min-height: 390px; grid-template-rows: auto minmax(270px, 1fr) auto; }
+  .routeLoadingStage { min-height: 270px; }
+  .routeLoadingRing { width: 92%; height: 52%; }
+  .routeLoadingRingInner { width: 72%; height: 40%; }
+  .routeLoadingFrames i { width: 42px; }
+  .routeLoadingFoot { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .routeLoading, .routeLoadingFrames, .routeLoadingDot, .routeLoadingBar::after { animation: none; }
+  .routeLoading { visibility: visible; opacity: 1; }
+}

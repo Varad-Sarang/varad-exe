@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import WorkBrowser from "../work-browser";
 import styles from "../art.module.css";
 import { getPublishedArtworks } from "../public-artworks";
+import { ArtLoading } from "../art-loading";
 
 export const metadata: Metadata = { title: "Work", description: "Browse digital art, image edits, motion and posters." };
 
@@ -18,7 +19,7 @@ export function ArtWorkPage({ searchParams, username }: { searchParams: Promise<
       <p>Art, image edits and motion.</p>
     </header>
     <section className={styles.workContent} aria-label="Works">
-      <Suspense fallback={<p className={styles.muted}>Loading works…</p>}><Browser searchParams={searchParams} username={username}/></Suspense>
+      <Suspense fallback={<ArtLoading/>}><Browser searchParams={searchParams} username={username}/></Suspense>
     </section>
   </section>;
 }

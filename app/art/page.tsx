@@ -7,6 +7,7 @@ import OrbitGallery from "./orbit-gallery";
 import styles from "./art.module.css";
 import { artPath } from "./art-path";
 import { getArtArchive } from "./public-artworks";
+import { ArtLoading } from "./art-loading";
 
 async function ArtHomeContent({ username }: { username?: string }) {
   const { artworks, artist } = await getArtArchive(username);
@@ -54,7 +55,7 @@ async function ArtHomeContent({ username }: { username?: string }) {
 }
 
 export function ArtHomePage({ username }: { username?: string }) {
-  return <Suspense fallback={<p className={styles.muted}>Opening the art archive…</p>}><ArtHomeContent username={username}/></Suspense>;
+  return <Suspense fallback={<ArtLoading/>}><ArtHomeContent username={username}/></Suspense>;
 }
 
 export default function ArtHome() {
