@@ -475,17 +475,25 @@
 .workContent { min-width: 0; }
 .filters { gap: var(--art-space-1); padding-bottom: var(--art-space-2); }
 .filters button { font-family: "Inter", Arial, sans-serif; font-size: 14px; }
-.resultLine { margin: 8px 0; color: var(--art-muted); font: 400 13px/1.5 "Space Mono", monospace; }
-.projectList { gap: var(--art-space-4); }
-.projectCard { gap: var(--art-space-1); padding: var(--art-space-1) 0 var(--art-space-2); }
+.carouselToolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--art-space-2); padding: var(--art-space-1) 0; }
+.resultLine { margin: 0; color: var(--art-muted); font: 400 13px/1.5 "Space Mono", monospace; }
+.resultLine span { color: var(--art-muted); opacity: .75; }
+.carouselControls { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.carouselControls button { min-width: 38px; min-height: 38px; border: 1px solid var(--art-line); padding: 6px 10px; background: transparent; color: var(--art-text); font: 500 13px/1.2 "Space Mono", monospace; transition: color .2s ease, border-color .2s ease, background .2s ease; }
+.carouselControls button:hover, .carouselControls button:focus-visible { border-color: var(--art-accent); color: var(--art-accent); }
+.carouselControls button:focus-visible { outline: 2px solid var(--art-accent); outline-offset: 3px; }
+.projectList { display: flex; flex-direction: row; align-items: stretch; gap: var(--art-space-2); overflow-x: auto; overscroll-behavior-inline: contain; padding: var(--art-space-1) 2px var(--art-space-3); scrollbar-width: thin; scrollbar-color: var(--art-line) transparent; scroll-snap-type: x mandatory; scroll-behavior: smooth; }
+.projectList li { flex: 0 0 clamp(280px, calc((100% - 32px) / 3), 440px); min-width: 0; scroll-snap-align: start; }
+.projectCard { height: 100%; gap: var(--art-space-2); padding: var(--art-space-2); border: 1px solid var(--art-line); background: var(--art-panel); }
+.projectCard:hover, .projectCard:focus-visible { border-color: var(--art-accent); }
 .projectMeta { min-height: 0; }
-.projectImage { height: clamp(220px, 28vw, 320px); aspect-ratio: auto; }
+.projectImage { height: auto; aspect-ratio: 4 / 3; background: radial-gradient(ellipse at center, #ffffff0a, transparent 72%), #151715; }
 .projectImage img { object-fit: contain; }
 .projectPlaceholder { min-height: 20px; padding-top: 0; }
-.projectInfo { grid-template-columns: minmax(0, 2fr) minmax(150px, 1fr); gap: var(--art-space-2); }
-.projectCopy h2 { font-size: clamp(28px, 3vw, 40px); letter-spacing: -.025em; }
+.projectInfo { display: block; }
+.projectCopy h2 { font-size: clamp(24px, 2.4vw, 32px); letter-spacing: -.025em; }
 .projectCopy p { margin-top: 4px; font-size: 14px; line-height: 1.45; }
-.projectFacts { gap: var(--art-space-1); margin-top: 4px; }
+.projectFacts { display: flex; flex-wrap: wrap; gap: var(--art-space-1) var(--art-space-2); margin-top: var(--art-space-2); }
 .projectOpen { display: none; }
 
 @media (max-width: 900px) {
@@ -524,7 +532,10 @@
   .workIntro > p { padding-bottom: 0; }
   .filters { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: #666 transparent; padding-bottom: var(--art-space-2); }
   .filters button { min-height: 44px; padding-inline: var(--art-space-2); }
-  .projectList { gap: var(--art-space-4); }
+  .carouselToolbar { align-items: start; }
+  .resultLine span { display: block; }
+  .projectList { gap: var(--art-space-2); }
+  .projectList li { flex-basis: min(84vw, 360px); }
   .projectCard { gap: var(--art-space-2); }
   .projectMeta, .projectPlaceholder { flex-wrap: wrap; justify-content: flex-start; gap: var(--art-space-1) var(--art-space-2); font-size: 13px; }
   .projectPlaceholder { padding-top: 0; }
