@@ -47,7 +47,6 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
       const width = stage.clientWidth;
       const radius = Math.min(width * .66, 720);
       cards.forEach((card, index) => {
-        const isFocused = hoveredIndex === Number(card.dataset.workIndex);
         const angle = angleRef.current + index / cards.length * TAU;
         const side = Math.sin(angle);
         const depth = (Math.cos(angle) + 1) / 2;
@@ -56,17 +55,24 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
         const rearGaussian = Math.pow(1 - depth, 1.7) * (glassMode ? 8 : 1.2);
         const x = side * radius;
         const y = Math.sin(angle * 2) * 8;
-        card.style.transform = `translate3d(${x}px, ${y}px, ${depth * 190 + (isFocused ? 145 : 0)}px) translate(-50%, -50%) rotateY(${-side * 31}deg) scale3d(${stretch * (isFocused ? 1.045 : 1)}, 1, ${scale * (isFocused ? 1.045 : 1)})`;
-        card.style.opacity = String(isFocused ? 1 : .38 + depth * .62);
-        card.style.zIndex = String(isFocused ? 1000 : Math.round(depth * 100));
-        card.style.filter = `blur(${isFocused ? 0 : rearGaussian.toFixed(2)}px) saturate(${isFocused ? 1.12 : .62 + depth * .5})`;
+        card.style.transform = `translate3d(${x}px, ${y}px, ${depth * 190}px) translate(-50%, -50%) rotateY(${-side * 31}deg) scale3d(${stretch}, 1, ${scale})`;
+        card.style.opacity = String(.38 + depth * .62);
+        card.style.zIndex = String(Math.round(depth * 100));
+        card.style.filter = `blur(${rearGaussian.toFixed(2)}px) saturate(${.62 + depth * .5})`;
         card.style.setProperty("--glass-strength", String(1 - depth));
-        card.toggleAttribute("data-orbit-focus", isFocused);
       });
 
       if (!paused && !reducedMotion) {
         const elapsed = previousTime ? Math.min(time - previousTime, 50) : 16;
-        if (previousTime) angleRef.current += elapsed * TAU / 84000;
+        if (hoveredIndex !== null) {
+          const focusedAngle = angleRef.current + hoveredIndex / cards.length * TAU;
+          const correction = Math.atan2(Math.sin(-focusedAngle), Math.cos(-focusedAngle));
+          if (Math.abs(correction) > .003) {
+            // Keep the chosen work pinned at the front until the pointer exits
+            // or the user deliberately moves over another card.
+            angleRef.current += correction * (1 - Math.exp(-elapsed / 190));
+          }
+        } else if (previousTime) angleRef.current += elapsed * TAU / 84000;
         frameId = window.requestAnimationFrame(paint);
       }
       previousTime = time;
@@ -122,7 +128,6 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
           className={styles.workOrbitCard}
           data-work-orbit-card
           data-work-index={index}
-          data-orbit-focus={hoveredIndex === index ? "" : undefined}
           aria-hidden={index >= filtered.length ? true : undefined}
           tabIndex={index >= filtered.length ? -1 : undefined}
           aria-label={index < filtered.length ? `Open ${work.title}, ${categoryLabel(work.category)}` : undefined}
