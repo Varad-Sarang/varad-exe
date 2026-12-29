@@ -52,12 +52,13 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
         const depth = (Math.cos(angle) + 1) / 2;
         const scale = .46 + depth * depth * .54;
         const stretch = glassMode ? 1 + (1 - depth) * .62 : 1;
+        const rearGaussian = Math.pow(1 - depth, 1.7) * (glassMode ? 8 : 1.2);
         const x = side * radius;
         const y = Math.sin(angle * 2) * 8;
         card.style.transform = `translate3d(${x}px, ${y}px, ${depth * 190}px) translate(-50%, -50%) rotateY(${-side * 31}deg) scale3d(${stretch}, 1, ${scale})`;
         card.style.opacity = String(.38 + depth * .62);
         card.style.zIndex = String(Math.round(depth * 100));
-        card.style.filter = `blur(${(1 - depth) * (glassMode ? 5.5 : 1.2)}px) saturate(${.62 + depth * .5})`;
+        card.style.filter = `blur(${rearGaussian.toFixed(2)}px) saturate(${.62 + depth * .5})`;
         card.style.setProperty("--glass-strength", String(1 - depth));
       });
 
