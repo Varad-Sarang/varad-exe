@@ -388,6 +388,7 @@ export default function Admin() {
             {!uploadCard && <UploadIndicator progress={uploadProgress}/>}
             <input ref={artInput} hidden className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e => void addArtworks(e.target.files)}/>
             <button type="button" className="add-project upload-projects" disabled={busy} onClick={() => artInput.current?.click()}><span>＋</span><b>{busy ? "Preparing artwork…" : "Add artwork to archive"}</b><small>Select multiple images · JPG, PNG, or WebP · originals up to 12 MB each</small></button>
+            <datalist id="art-shelf-names">{Array.from(new Set(data.artworks.map(work => work.shelf?.trim()).filter(Boolean))).map(name => <option key={name} value={name}/>)}</datalist>
             <div className="artwork-edit-list">{data.artworks.map((work, index) => <article className="artwork-edit" key={work.slug}>
               <Image src={artworkPreview(work.image)} alt="" width={88} height={112} unoptimized/>
               <div className="artwork-edit-fields">
@@ -396,6 +397,7 @@ export default function Admin() {
                   <small>Library videos attach to this artwork. Its image remains the thumbnail.</small>
                 </div>
                 <div className="artwork-edit-title"><label>Artwork title<input value={work.title} onChange={event => updateArtwork(index, { title: event.target.value })}/></label><label>Medium<select value={work.category} onChange={event => updateArtwork(index, { category: event.target.value as Artwork["category"] })}>{artCategories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}</select></label></div>
+                <label>Curated shelf<input maxLength={60} list="art-shelf-names" value={work.shelf || ""} onChange={event => updateArtwork(index, { shelf: event.target.value })} placeholder="e.g. FIFA edits or Nature edits"/><small>Enter a name or choose an existing shelf. Works with the same name appear together.</small></label>
                 <label>Description<textarea rows={2} value={work.description} onChange={event => updateArtwork(index, { description: event.target.value })}/></label>
                 <div className="artwork-edit-title"><label>Year<input value={work.year || ""} onChange={event => updateArtwork(index, { year: event.target.value })} placeholder="2026"/></label><label>Tools<input value={work.tools.join(", ")} onChange={event => updateArtwork(index, { tools: event.target.value.split(",").map(tool => tool.trim()).filter(Boolean) })} placeholder="Photoshop, After Effects"/></label></div>
                 <label className="artwork-image-replace">Upload video to Neon<input type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" disabled={busy} onChange={event => { void uploadArtworkVideo(index, event.target.files?.[0]); event.target.value = ""; }}/><small>MP4, WebM or MOV, up to 250 MB. MOV converts to a 1080p-or-smaller MP4; the original stays in Neon.</small></label>

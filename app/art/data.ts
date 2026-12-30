@@ -11,6 +11,7 @@ export type Artwork = {
   slug: string;
   title: string;
   category: Category;
+  shelf?: string;
   year?: string;
   tools: string[];
   role?: string;

@@ -23,6 +23,17 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
   const [view, setView] = useState<View>("shelf");
   const filtered = works.filter(work => category === "all" || work.category === category);
   const selected = filtered.find(work => work.slug === active) ?? filtered[0];
+  const shelves = new Map<string, Artwork[]>();
+  for (const work of filtered) {
+    const name = work.shelf?.trim() || "Other works";
+    shelves.set(name, [...(shelves.get(name) || []), work]);
+  }
+  const shelfRows = Array.from(shelves.entries()).flatMap(([name, items]) =>
+    Array.from({ length: Math.ceil(items.length / 8) }, (_, part) => ({
+      name: part ? `${name} · ${part + 1}` : name,
+      books: items.slice(part * 8, part * 8 + 8),
+    }))
+  );
 
   useEffect(() => {
     const sync = () => setCategory(validCategory(new URLSearchParams(window.location.search).get("category") || undefined));
@@ -47,10 +58,9 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
       {views.map(option => <button key={option.id} type="button" aria-pressed={view === option.id} onClick={() => { setView(option.id); setActive(null); }}>{option.label}</button>)}
     </div>
     {filtered.length && view === "shelf" ? <div className={styles.bookshelves} aria-label="Artwork bookshelf">
-      {Array.from({ length: Math.ceil(filtered.length / 8) }, (_, shelf) => {
-        const books = filtered.slice(shelf * 8, shelf * 8 + 8);
+      {shelfRows.map(({ name, books }, shelf) => {
         return <div key={shelf} className={styles.bookshelf}>
-          <div className={styles.shelfLabel}><span>Collection {String(shelf + 1).padStart(2, "0")}</span><span>{books.length} works</span></div>
+          <div className={styles.shelfLabel}><span>{name}</span><span>{books.length} works</span></div>
           <div className={styles.shelfBooks} onMouseLeave={() => setActive(null)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setActive(null); }}>
             {books.map((work, index) => <div key={work.slug} className={styles.bookSlot} data-active={active === work.slug} data-tone={index % 8}>
               <button type="button" className={styles.bookSpine} aria-label={`Preview ${work.title}`} aria-pressed={active === work.slug}

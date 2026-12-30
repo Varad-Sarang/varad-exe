@@ -39,6 +39,7 @@ export async function getArtArchive(usernameInput?: string) {
   const artworkData = saved?.artworks;
   const currentArtworks = Array.isArray(artworkData) ? artworkData.filter(isArtwork).map((work) => ({
     ...work,
+    shelf: typeof work.shelf === "string" ? work.shelf.trim().slice(0, 60) : undefined,
     tools: Array.isArray(work.tools) ? work.tools : [],
     description: typeof work.description === "string" ? work.description : "",
     alt: typeof work.alt === "string" ? work.alt : work.title,
