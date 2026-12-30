@@ -648,3 +648,46 @@
   .orbitHeader > .eyebrow:last-child { display: block; text-align: right; }
   .orbitFooter { flex-wrap: wrap; }
 }
+.visionBoard {
+  display: grid;
+  grid-auto-flow: dense;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: clamp(46px, 6vw, 90px);
+  gap: 1px;
+  padding: 1px;
+  background: var(--art-line);
+  border: 1px solid var(--art-line);
+}
+.visionTile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  grid-column: span 3;
+  grid-row: span 3;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--art-text);
+  text-decoration: none;
+  background: var(--art-bg);
+}
+.visionTile[data-size="0"] { grid-column: span 6; grid-row: span 5; }
+.visionTile[data-size="1"] { grid-column: span 3; grid-row: span 5; }
+.visionTile[data-size="2"] { grid-column: span 3; grid-row: span 3; }
+.visionTile[data-size="3"] { grid-column: span 4; grid-row: span 3; }
+.visionTile[data-size="4"] { grid-column: span 4; grid-row: span 4; }
+.visionTile[data-size="5"] { grid-column: span 4; grid-row: span 4; }
+.visionTile[data-size="6"] { grid-column: span 6; grid-row: span 4; }
+.visionImage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--art-panel); }
+.visionImage img { object-fit: contain; transition: transform .3s ease; }
+.visionCaption { display: grid; gap: 4px; padding: 10px 12px; }
+.visionCaption strong { font: 600 clamp(14px, 1.5vw, 21px)/1.15 "Inter", Arial, sans-serif; overflow-wrap: anywhere; }
+.visionCaption span { color: var(--art-muted); font: 400 12px/1.4 "Space Mono", monospace; }
+.visionTile:hover img { transform: scale(1.025); }
+.visionTile:hover .visionCaption strong { color: var(--art-accent); }
+.visionTile:focus-visible { outline: 2px solid var(--art-accent); outline-offset: -3px; }
+@media (max-width: 700px) {
+  .visionBoard { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 54px; }
+  .visionTile, .visionTile[data-size="1"], .visionTile[data-size="2"], .visionTile[data-size="3"], .visionTile[data-size="4"], .visionTile[data-size="5"] { grid-column: span 3; grid-row: span 4; }
+  .visionTile[data-size="0"], .visionTile[data-size="6"] { grid-column: span 6; grid-row: span 5; }
+}
+@media (prefers-reduced-motion: reduce) { .visionImage img { transition: none; } }
