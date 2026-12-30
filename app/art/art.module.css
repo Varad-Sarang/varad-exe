@@ -691,3 +691,106 @@
   .visionTile[data-size="0"], .visionTile[data-size="6"] { grid-column: span 6; grid-row: span 5; }
 }
 @media (prefers-reduced-motion: reduce) { .visionImage img { transition: none; } }
+
+/* Artwork volumes */
+.bookshelves { display: grid; gap: 40px; }
+.bookshelf {
+  --spine: clamp(38px, 5.4vw, 76px);
+  --cover: clamp(142px, 19vw, 240px);
+  border-top: 1px solid var(--art-line);
+}
+.shelfLabel, .shelfHint {
+  color: var(--art-muted);
+  font: 400 13px/1.5 "Space Mono", monospace;
+}
+.shelfLabel { display: flex; justify-content: space-between; gap: 16px; padding: 16px 0; }
+.shelfBooks {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 5px;
+  min-height: 320px;
+  padding: 16px 8px 0;
+  border-bottom: 8px solid #353632;
+  box-shadow: 0 10px 14px -12px #000;
+}
+.bookSlot {
+  --book-color: #b9d85a;
+  --book-ink: #171a10;
+  --book-height: 260px;
+  position: relative;
+  flex: 0 0 var(--spine);
+  height: var(--book-height);
+  min-width: 0;
+  transition: flex-basis .38s cubic-bezier(.22,1,.36,1), height .38s cubic-bezier(.22,1,.36,1);
+}
+.bookSlot[data-tone="1"] { --book-color: #d7653c; --book-ink: #20120d; --book-height: 282px; }
+.bookSlot[data-tone="2"] { --book-color: #7089c6; --book-ink: #101726; --book-height: 246px; }
+.bookSlot[data-tone="3"] { --book-color: #d4c5a7; --book-ink: #211a11; --book-height: 274px; }
+.bookSlot[data-tone="4"] { --book-color: #b78ba9; --book-ink: #251521; --book-height: 254px; }
+.bookSlot[data-tone="5"] { --book-color: #6e9c85; --book-ink: #10231a; --book-height: 286px; }
+.bookSlot[data-tone="6"] { --book-color: #b8b8b0; --book-ink: #20201d; --book-height: 252px; }
+.bookSlot[data-tone="7"] { --book-color: #9c655b; --book-ink: #fff1e9; --book-height: 270px; }
+.bookSlot[data-active="true"] { flex-basis: var(--cover); height: 298px; }
+.bookSpine {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+  padding: 12px 4px;
+  color: var(--book-ink);
+  background: linear-gradient(90deg, #0003, transparent 12%, transparent 84%, #0004), var(--book-color);
+  border: 1px solid #0005;
+  border-radius: 2px 4px 2px 2px;
+  box-shadow: 2px 2px 5px #0005;
+  cursor: pointer;
+  transition: width .38s cubic-bezier(.22,1,.36,1);
+}
+.bookSlot[data-active="true"] .bookSpine { width: 18px; right: auto; }
+.spineNumber { font: 700 10px/1 "Space Mono", monospace; }
+.spineTitle {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font: 700 clamp(13px, 1.5vw, 19px)/1.1 "Inter", Arial, sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bookSlot[data-active="true"] .spineTitle, .bookSlot[data-active="true"] .spineNumber { opacity: 0; }
+.bookCover {
+  position: absolute;
+  inset: 0 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--art-text);
+  text-decoration: none;
+  background: var(--art-panel);
+  border: 1px solid var(--book-color);
+  border-radius: 0 4px 2px 0;
+  box-shadow: 5px 6px 12px #0007;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s ease .06s;
+}
+.bookSlot[data-active="true"] .bookCover { opacity: 1; pointer-events: auto; }
+.bookArt { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--book-color); }
+.bookArt img { object-fit: cover; }
+.bookTitle { padding: 10px 10px 2px; font: 600 16px/1.2 "Inter", Arial, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bookMeta { padding: 2px 10px 10px; color: var(--art-muted); font: 400 13px/1.4 "Space Mono", monospace; }
+.bookSpine:focus-visible, .bookCover:focus-visible { outline: 2px solid var(--art-accent); outline-offset: 3px; }
+.shelfHint { margin: 0; }
+@media (max-width: 700px) {
+  .shelfBooks { justify-content: start; overflow-x: auto; min-height: 300px; padding: 16px 4px 4px; scrollbar-width: thin; }
+  .bookshelf { --spine: 42px; --cover: 160px; }
+  .bookSlot { height: calc(var(--book-height) * .9); }
+  .bookSlot[data-active="true"] { height: 268px; }
+  .shelfHint { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bookSlot, .bookSpine, .bookCover { transition: none; }
+}
