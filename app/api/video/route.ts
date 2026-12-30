@@ -26,6 +26,9 @@ export async function GET(request: Request) {
     if (!uuid.test(id)) return new Response("Not found", { status: 404 });
     const url = await signedVideo(id);
     if (!url) return new Response("Not found", { status: 404 });
+    if (new URL(request.url).searchParams.get("format") === "json") {
+      return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
+    }
     return new Response(null, { status: 307, headers: { Location: url, "Cache-Control": "no-store" } });
   } catch { return new Response("Video unavailable", { status: 503 }); }
 }

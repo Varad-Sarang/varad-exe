@@ -1,12 +1,46 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Artwork } from "./data";
 import styles from "./art.module.css";
 
 export default function MediaViewer({ work }: { work: Artwork }) {
   const [position, setPosition] = useState(50);
   const [playing, setPlaying] = useState(false);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const [videoError, setVideoError] = useState("");
+  const resolving = useRef<Promise<string> | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  function preparePlayback() {
+    if (!work.videoSrc) return Promise.resolve("");
+    if (resolving.current) return resolving.current;
+    const source = work.videoSrc;
+    const localVideo = source.startsWith("/api/video?");
+    resolving.current = (async () => {
+      const url = localVideo ? await fetch(`${source}&format=json`, { cache: "no-store" }).then(async response => {
+        if (!response.ok) throw new Error("Video is unavailable. Please try again.");
+        return (await response.json() as { url: string }).url;
+      }) : source;
+      if (!url) throw new Error("Video is unavailable.");
+      setVideoUrl(url);
+      return url;
+    })().catch(error => { resolving.current = null; throw error; });
+    return resolving.current;
+  }
+
+  function warmPlayback() {
+    void preparePlayback().catch(() => {});
+  }
+
+  async function startPlayback() {
+    setVideoError("");
+    setWaiting(true);
+    setPlaying(true);
+    try { await preparePlayback(); }
+    catch { setWaiting(false); setPlaying(false); setVideoError("Video could not load. Please try again."); }
+  }
   if (work.before && work.after) return <div className={styles.compare}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={work.before} alt="Before edit"/>
@@ -19,10 +53,16 @@ export default function MediaViewer({ work }: { work: Artwork }) {
     <span className={styles.beforeLabel}>After</span><span className={styles.afterLabel}>Before</span>
   </div>;
   return <div className={styles.mediaFrame}>
-    {playing && work.videoSrc ? <video controls autoPlay playsInline preload="metadata" poster={work.image} aria-label={`${work.title} video preview`} src={work.videoSrc}/> : <>
+    {playing && work.videoSrc ? <>
+      <video ref={videoRef} controls autoPlay playsInline preload="auto" poster={work.image} aria-label={`${work.title} video preview`} src={videoUrl || undefined}
+        onWaiting={() => setWaiting(true)} onPlaying={() => setWaiting(false)} onCanPlay={() => setWaiting(false)}
+        onError={() => { setWaiting(false); setPlaying(false); resolving.current = null; setVideoUrl(""); setVideoError("Video could not load. Please try again."); }}/>
+      {waiting && <span className={styles.mediaNote} role="status">Buffering video…</span>}
+    </> : <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={work.image} alt={work.alt}/>
-      {work.videoSrc && <button type="button" className={styles.playButton} onClick={() => setPlaying(true)}>▶ Play video</button>}
+      {work.videoSrc && <button type="button" className={styles.playButton} onPointerEnter={warmPlayback} onFocus={warmPlayback} onClick={() => void startPlayback()}>▶ Play video</button>}
+      {videoError && <span className={styles.mediaNote} role="alert">{videoError}</span>}
       {work.category === "video-edits" && !work.videoSrc && <span className={styles.mediaNote}>Video preview not added</span>}
     </>}
   </div>;
