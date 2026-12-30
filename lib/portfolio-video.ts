@@ -38,19 +38,98 @@ async function videoSchema() {
   await database().query(`CREATE TABLE IF NOT EXISTS portfolio_videos (id UUID PRIMARY KEY, file_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', username TEXT NOT NULL REFERENCES portfolio_accounts(username) ON UPDATE CASCADE ON DELETE CASCADE, content_type TEXT NOT NULL, size_bytes BIGINT NOT NULL, uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
 }
 export const maxVideoBytes = 250 * 1024 * 1024;
+async function convertStoredMov(key: string, converted: string) {
+  const client = storageClient();
+  const dir = await mkdtemp(path.join(tmpdir(), "portfolio-convert-"));
+  try {
+    const input = path.join(dir, "source.mov");
+    const output = path.join(dir, "playback.mp4");
+    const source = await client.send(new GetObjectCommand({ Bucket: videoBucket, Key: key }));
+    if (!source.Body || !ffmpegPath) throw new Error("Video conversion is unavailable.");
+    const executable = ffmpegPath;
+    await pipeline(source.Body as Readable, createWriteStream(input));
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(executable, ["-nostdin", "-y", "-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", output], { stdio: "ignore" });
+      child.on("error", reject);
+      child.on("close", code => code === 0 ? resolve() : reject(new Error("MOV conversion failed.")));
+    });
+    const size = (await stat(output)).size;
+    await client.send(new PutObjectCommand({ Bucket: videoBucket, Key: converted, Body: createReadStream(output), ContentLength: size, ContentType: "video/mp4" }));
+    return size;
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+async function conversionSchema() {
+  await videoSchema();
+  await database().query(`CREATE TABLE IF NOT EXISTS portfolio_video_conversions (
+    id UUID PRIMARY KEY, username TEXT NOT NULL, source_key TEXT NOT NULL, output_key TEXT NOT NULL,
+    title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`);
+}
+
+async function queueConversion(username: string, id: string, source: string, title: string) {
+  await conversionSchema();
+  await database().query("INSERT INTO portfolio_video_conversions(id,username,source_key,output_key,title) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO UPDATE SET status=CASE WHEN portfolio_video_conversions.status='failed' THEN 'pending' ELSE portfolio_video_conversions.status END,updated_at=now()",
+    [id, username, source, `videos/${username}/${id}.mp4`, title]);
+  return { url: `/api/video?id=${id}`, status: "processing" };
+}
+
+export async function conversionStatus(username: string) {
+  await conversionSchema();
+  const result = await database().query<{ id: string; title: string; status: string }>(
+    "SELECT id,title,status FROM portfolio_video_conversions WHERE username=$1 AND status IN ('pending','processing','failed') ORDER BY updated_at DESC LIMIT 100", [username],
+  );
+  return result.rows;
+}
+
+export async function retryConversion(username: string, id: string) {
+  await conversionSchema();
+  await database().query("UPDATE portfolio_video_conversions SET status='pending',updated_at=now() WHERE id=$1 AND username=$2 AND status='failed'", [id, username]);
+}
+
+let workerRunning = false;
+export async function processVideoConversions() {
+  if (workerRunning || !process.env.DATABASE_URL || !process.env.AWS_ENDPOINT_URL_S3) return;
+  workerRunning = true;
+  try {
+    await conversionSchema();
+    const result = await database().query<{ id: string; username: string; source_key: string; output_key: string; title: string }>(
+      `UPDATE portfolio_video_conversions SET status='processing',updated_at=now()
+       WHERE id=(SELECT id FROM portfolio_video_conversions WHERE status='pending' OR (status='processing' AND updated_at < now()-interval '30 minutes') ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT 1)
+       RETURNING id,username,source_key,output_key,title`,
+    );
+    const job = result.rows[0];
+    if (!job) return;
+    try {
+      const size = await convertStoredMov(job.source_key, job.output_key);
+      await database().query("INSERT INTO portfolio_videos(id,file_key,title,username,content_type,size_bytes) VALUES($1,$2,$3,$4,'video/mp4',$5) ON CONFLICT(id) DO NOTHING", [job.id, job.output_key, job.title, job.username, size]);
+      await database().query("UPDATE portfolio_video_conversions SET status='complete',updated_at=now() WHERE id=$1", [job.id]);
+    } catch {
+      await database().query("UPDATE portfolio_video_conversions SET status='failed',updated_at=now() WHERE id=$1", [job.id]);
+    }
+  } catch { /* Retry database availability on the next interval. */ }
+  finally { workerRunning = false; }
+}
 // Console uploads at the bucket root belong to the portfolio owner.
 export async function listConsoleVideos() {
-  const result = await storageClient().send(new ListObjectsV2Command({ Bucket: videoBucket, Delimiter: "/", MaxKeys: 1000 }));
-  return (result.Contents || []).filter(item => item.Key && /\.(mp4|webm)$/i.test(item.Key) && (item.Size || 0) > 0)
+  await conversionSchema();
+  const result = await storageClient().send(new ListObjectsV2Command({ Bucket: videoBucket, MaxKeys: 1000 }));
+  const registered = await database().query<{ file_key: string }>("SELECT file_key FROM portfolio_videos UNION SELECT source_key FROM portfolio_video_conversions");
+  const known = new Set(registered.rows.map(row => row.file_key));
+  return (result.Contents || []).filter(item => item.Key && !known.has(item.Key) && (!item.Key.includes("/") || item.Key.startsWith("videos/")) && /\.(mp4|webm|mov)$/i.test(item.Key) && (item.Size || 0) > 0)
     .map(item => ({ key: item.Key!, title: item.Key!.replace(/\.[^.]+$/, ""), size: item.Size || 0, date: item.LastModified?.toISOString() || new Date().toISOString() }));
 }
 
 export async function importConsoleVideo(username: string, key: string) {
-  if (key.includes("/") || !/\.(mp4|webm)$/i.test(key)) throw new Error("Invalid video.");
+  if ((key.includes("/") && !key.startsWith(`videos/${username}/`)) || !/\.(mp4|webm|mov)$/i.test(key)) throw new Error("Invalid video.");
   const head = await storageClient().send(new HeadObjectCommand({ Bucket: videoBucket, Key: key }));
-  const contentType = key.toLowerCase().endsWith(".mp4") ? "video/mp4" : "video/webm";
+  const contentType = key.toLowerCase().endsWith(".mp4") ? "video/mp4" : key.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/webm";
   if (!head.ContentLength || head.ContentLength > maxVideoBytes) throw new Error("Invalid video size.");
   await videoSchema();
+  if (contentType === "video/quicktime") {
+    const id = randomUUID();
+    return queueConversion(username, id, key, key.replace(/\.[^.]+$/, "").slice(0, 200));
+  }
   const id = randomUUID();
   const result = await database().query<{ id: string }>(
     "INSERT INTO portfolio_videos(id,file_key,title,username,content_type,size_bytes) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(file_key) DO UPDATE SET title=portfolio_videos.title WHERE portfolio_videos.username=EXCLUDED.username RETURNING id",
@@ -107,28 +186,9 @@ export async function completeVideoTransfer(username: string, id: string, etags:
     MultipartUpload: { Parts: etags.map((ETag, index) => ({ ETag, PartNumber: index + 1 })) },
   }));
   if (session.content_type === "video/quicktime") {
-    const client = storageClient();
-    const dir = await mkdtemp(path.join(tmpdir(), "portfolio-convert-"));
-    try {
-      const input = path.join(dir, "source.mov");
-      const output = path.join(dir, "playback.mp4");
-      const source = await client.send(new GetObjectCommand({ Bucket: videoBucket, Key: session.file_key }));
-      if (!source.Body || !ffmpegPath) throw new Error("Video conversion is unavailable.");
-      const executable = ffmpegPath;
-      await pipeline(source.Body as Readable, createWriteStream(input));
-      await new Promise<void>((resolve, reject) => {
-        const process = spawn(executable, ["-nostdin", "-y", "-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", output], { stdio: "ignore" });
-        process.on("error", reject);
-        process.on("close", code => code === 0 ? resolve() : reject(new Error("MOV conversion failed.")));
-      });
-      const converted = `videos/${username}/${id}.mp4`;
-      const size = (await stat(output)).size;
-      await client.send(new PutObjectCommand({ Bucket: videoBucket, Key: converted, Body: createReadStream(output), ContentLength: size, ContentType: "video/mp4" }));
-      await videoSchema();
-      await database().query("INSERT INTO portfolio_videos(id,file_key,title,username,content_type,size_bytes) VALUES($1,$2,$3,$4,'video/mp4',$5) ON CONFLICT(id) DO NOTHING", [id, converted, title, username, size]);
-      await database().query("DELETE FROM portfolio_video_uploads WHERE id=$1 AND username=$2", [id, username]);
-      return `/api/video?id=${id}`;
-    } finally { await rm(dir, { recursive: true, force: true }); }
+    await queueConversion(username, id, session.file_key, title);
+    await database().query("DELETE FROM portfolio_video_uploads WHERE id=$1 AND username=$2", [id, username]);
+    return `/api/video?id=${id}`;
   }
   const url = await finishVideo(username, id, session.content_type, title);
   await database().query("DELETE FROM portfolio_video_uploads WHERE id=$1 AND username=$2", [id, username]);

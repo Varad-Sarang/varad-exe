@@ -17,18 +17,25 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [consoleVideos, setConsoleVideos] = useState<{ key: string; title: string; size: number }[] | null>(null);
+  const [conversions, setConversions] = useState<{ id: string; title: string; status: string }[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const response = await fetch("/api/library", { cache: "no-store" });
-      const data = await response.json() as { items?: MediaItem[]; error?: string };
+      const data = await response.json() as { items?: MediaItem[]; conversions?: typeof conversions; error?: string };
       if (!response.ok) throw new Error(data.error || "Could not load media.");
       setItems(data.items || []);
+      setConversions(data.conversions || []);
     } catch (error) { setError(error instanceof Error ? error.message : "Could not load media."); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!conversions.some(job => job.status !== "failed")) return;
+    const timer = window.setInterval(() => { void refresh(); }, 10000);
+    return () => window.clearInterval(timer);
+  }, [conversions, refresh]);
 
   async function browseNeon() {
     setError("");
@@ -89,11 +96,14 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
       <button type="button" disabled={busy} onClick={() => input.current?.click()}>＋ Upload media</button>
     </div>
     <UploadIndicator progress={progress}/>
+    {conversions.map(job => <div key={job.id} className="hint" role="status"><b>{job.title}</b> · {job.status === "failed" ? "Conversion failed" : "Converting to MP4"}
+      {job.status === "failed" && <button type="button" onClick={async () => { await fetch("/api/video-conversion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: job.id }) }); await refresh(); }}>Retry conversion</button>}
+    </div>)}
     <div><button type="button" onClick={() => void browseNeon()}>Browse Neon uploads</button></div>
     {consoleVideos && <div className="studio-library-grid">{consoleVideos.length ? consoleVideos.map(item => <article key={item.key}>
       <strong>{item.title}</strong><small>{(item.size / 1048576).toFixed(2)} MB</small>
       <button type="button" disabled={busy} onClick={() => void importVideo(item.key)}>Import video</button>
-    </article>) : <p>No unimported videos found at the bucket root.</p>}</div>}
+    </article>) : <p>No unimported videos found in your uploads.</p>}</div>}
     {error && <p role="alert">{error} <button type="button" onClick={() => { setError(""); void refresh(); }}>Retry library</button></p>}
     <div className="studio-library-filters"><input aria-label="Search media" placeholder="Search media" value={query} onChange={e => setQuery(e.target.value)}/>
       <select aria-label="Media type" value={filter} onChange={e => setFilter(e.target.value as typeof filter)}><option value="all">All media</option><option value="image">Images</option><option value="video">Videos</option></select>

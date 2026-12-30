@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { accountForToken } from "@/lib/account-store";
-import { abortVideoTransfer, completeVideoTransfer, maxVideoBytes, sendVideoPart, startVideoTransfer, videoPartBytes } from "@/lib/portfolio-video";
+import { abortVideoTransfer, completeVideoTransfer, maxVideoBytes, processVideoConversions, sendVideoPart, startVideoTransfer, videoPartBytes } from "@/lib/portfolio-video";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,7 +16,9 @@ export async function POST(request: Request) {
     if (!body.id || !uuid.test(body.id)) return Response.json({ error: "Invalid upload session." }, { status: 400 });
     if (body.action === "abort") { await abortVideoTransfer(account.username, body.id); return Response.json({ ok: true }); }
     if (body.action !== "complete" || !Array.isArray(body.etags)) return Response.json({ error: "Invalid upload request." }, { status: 400 });
-    return Response.json({ url: await completeVideoTransfer(account.username, body.id, body.etags, (body.title || "Artwork video").slice(0, 200)) });
+    const url = await completeVideoTransfer(account.username, body.id, body.etags, (body.title || "Artwork video").slice(0, 200));
+    void processVideoConversions();
+    return Response.json({ url });
   } catch { return Response.json({ error: "Neon could not finish the upload. Check storage configuration and retry." }, { status: 503 }); }
 }
 

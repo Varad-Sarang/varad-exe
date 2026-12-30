@@ -1,15 +1,16 @@
 import { cookies } from "next/headers";
 import { accountForToken, listPortfolioMedia } from "@/lib/account-store";
-import { listAccountVideos, listLibraryImages, saveLibraryImage } from "@/lib/portfolio-video";
+import { conversionStatus, listAccountVideos, listLibraryImages, processVideoConversions, saveLibraryImage } from "@/lib/portfolio-video";
 
 export async function GET() {
   try {
     const account = await accountForToken((await cookies()).get("varad_session")?.value);
     if (!account) return Response.json({ error: "Sign in to open your library." }, { status: 401 });
-    const [videos, images, existing] = await Promise.all([
-      listAccountVideos(account.username), listLibraryImages(account.username), listPortfolioMedia(account.username),
+    void processVideoConversions();
+    const [videos, images, existing, conversions] = await Promise.all([
+      listAccountVideos(account.username), listLibraryImages(account.username), listPortfolioMedia(account.username), conversionStatus(account.username),
     ]);
-    return Response.json({ items: [...videos, ...images, ...existing].sort((a, b) => b.date.localeCompare(a.date)) }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ items: [...videos, ...images, ...existing].sort((a, b) => b.date.localeCompare(a.date)), conversions }, { headers: { "Cache-Control": "private, no-store" } });
   } catch { return Response.json({ error: "Media library is unavailable. Check Neon configuration." }, { status: 503 }); }
 }
 

@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { accountForToken, defaultUsername } from "@/lib/account-store";
-import { importConsoleVideo, listConsoleVideos } from "@/lib/portfolio-video";
+import { importConsoleVideo, listConsoleVideos, processVideoConversions } from "@/lib/portfolio-video";
 
 async function owner() {
   const account = await accountForToken((await cookies()).get("varad_session")?.value);
@@ -20,6 +20,8 @@ export async function POST(request: Request) {
     if (!username) return Response.json({ error: "Owner access required." }, { status: 403 });
     const body = await request.json() as { key?: string };
     if (!body.key || body.key.length > 1024) return Response.json({ error: "Choose a video." }, { status: 400 });
-    return Response.json(await importConsoleVideo(username, body.key));
+    const result = await importConsoleVideo(username, body.key);
+    void processVideoConversions();
+    return Response.json(result);
   } catch { return Response.json({ error: "The video could not be imported. Check that it still exists in Neon." }, { status: 503 }); }
 }
