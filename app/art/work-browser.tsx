@@ -57,7 +57,8 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
     </div>
     {filtered.length && view === "shelf" ? <div className={styles.bookshelves} aria-label="Artwork bookshelf">
       {shelfRows.map(({ name, books }, shelf) => {
-        return <div key={shelf} className={styles.bookshelf}>
+        const color = books[0]?.shelfColor;
+        return <div key={shelf} className={styles.bookshelf} data-custom-color={color ? "true" : undefined} style={color ? { "--shelf-color": color } as React.CSSProperties : undefined}>
           <div className={styles.shelfLabel}><span>{name}</span><span>{books.length} works</span></div>
           <div className={styles.shelfBooks} onMouseLeave={() => setActive(null)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setActive(null); }}>
             {books.map((work, index) => <div key={work.slug} className={styles.bookSlot} data-active={active === work.slug} data-tone={index % 8}>

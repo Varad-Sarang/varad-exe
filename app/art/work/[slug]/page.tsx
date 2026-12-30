@@ -33,7 +33,7 @@ async function WorkDetailContent({ slug, username }: { slug: string; username?: 
     <section className={styles.detail} data-art-reveal>
       <Link href={`${root}/work`} className={styles.textLink}>← All works</Link>
       <div className={styles.pageHeading}><span className={styles.eyebrow}>{categoryLabel(work.category)}{work.year ? ` / ${work.year}` : ""}{work.placeholder ? " / Placeholder" : ""}</span><h1>{work.title}<span className={styles.period}>.</span></h1></div>
-      <MediaViewer work={work}/>
+      <MediaViewer key={work.slug} work={work}/>
       <div className={styles.detailInfo}><div><span className={styles.eyebrow}>About this work</span><p>{work.description}</p></div><div><span className={styles.eyebrow}>Tools</span><p>{work.tools.length ? work.tools.join(" / ") : "Not specified"}</p></div></div>
       {work.driveUrl && <p className={styles.detailDrive}><a href={work.driveUrl} target="_blank" rel="noreferrer">Open Drive folder <span aria-hidden="true">↗</span></a></p>}
     </section>

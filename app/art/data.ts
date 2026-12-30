@@ -6,12 +6,14 @@ export const categories = [
 ] as const;
 
 export type Category = (typeof categories)[number]["id"];
+export type ArtShelf = { id: string; name: string; color?: string };
 
 export type Artwork = {
   slug: string;
   title: string;
   category: Category;
   shelf?: string;
+  shelfColor?: string;
   year?: string;
   tools: string[];
   role?: string;

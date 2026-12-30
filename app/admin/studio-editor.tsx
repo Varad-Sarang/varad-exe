@@ -4,11 +4,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { servicePackages as defaultServicePackages, type ServicePackage } from "@/app/paid-works/packages";
-import { artworks as defaultArtworks, categories as artCategories, type Artwork } from "@/app/art/data";
+import { artworks as defaultArtworks, categories as artCategories, type Artwork, type ArtShelf } from "@/app/art/data";
 import { transferFile, UploadIndicator, type UploadProgress } from "./upload-progress";
 import MediaLibrary, { type MediaItem } from "./media-library";
 import { uploadVideo } from "./video-transfer";
 import { artworkPreview } from "@/app/art/art-preview";
+import ShelfManager from "./shelf-manager";
 
 type Project = { title: string; description: string; color: string; featured: boolean; image?: string; technologies?: string[]; role?: string; year?: string; githubUrl?: string; liveUrl?: string; problem?: string; solution?: string; outcome?: string };
 type Creative = { title: string; image: string };
@@ -16,6 +17,7 @@ type Data = {
   name: string; role: string; intro: string; about: string; skills: string[]; projects: Project[];
   profilePhoto?: string; email: string; linkedin: string; instagram: string; resumeName?: string; resumeData?: string; creatives: Creative[];
   artworks: Artwork[];
+  artShelves?: ArtShelf[];
   theme?: "terminal" | "blueprint" | "signal" | "community" | "future";
   cleanMode?: boolean;
   servicePackages: ServicePackage[];
@@ -195,6 +197,12 @@ export default function Admin() {
       return true;
     }
     catch (error) { notify(error instanceof Error ? error.message : "Could not save this change."); return false; }
+  };
+  const updateShelves = (artShelves: ArtShelf[], artworks = data.artworks) => {
+    const next = { ...data, artShelves, artworks };
+    writeDraft(next);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => { void fetch("/api/portfolio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: next }) }).then(response => { if (!response.ok) notify("Auto-save failed. Use Save draft to try again."); }).catch(() => notify("Auto-save failed. Use Save draft to try again.")); }, 500);
   };
   const save = async (publish = false) => {
     try {
@@ -384,6 +392,7 @@ export default function Admin() {
 
           {section === 4 && <div className="form-card"><div className="form-card-head"><span>05</span><div><b>Art archive / independent collection</b><small>This separate archive powers your public /art pages after publishing.</small></div><i>◈</i></div>
             {libraryTarget && <p className="hint">Select media below for {data.artworks.find(work => work.slug === libraryTarget)?.title || "this artwork"}. <button type="button" onClick={() => setLibraryTarget(null)}>Cancel selection</button></p>}
+            <ShelfManager shelves={data.artShelves || []} works={data.artworks} onChange={updateShelves}/>
             <MediaLibrary onSelect={useLibraryMedia} selecting={Boolean(libraryTarget)}/>
             {!uploadCard && <UploadIndicator progress={uploadProgress}/>}
             <input ref={artInput} hidden className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e => void addArtworks(e.target.files)}/>
@@ -398,6 +407,7 @@ export default function Admin() {
                 </div>
                 <div className="artwork-edit-title"><label>Artwork title<input value={work.title} onChange={event => updateArtwork(index, { title: event.target.value })}/></label><label>Medium<select value={work.category} onChange={event => updateArtwork(index, { category: event.target.value as Artwork["category"] })}>{artCategories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}</select></label></div>
                 <label>Curated shelf<input maxLength={60} list="art-shelf-names" value={work.shelf || ""} onChange={event => updateArtwork(index, { shelf: event.target.value })} placeholder="e.g. FIFA edits or Nature edits"/><small>Enter a name or choose an existing shelf. Works with the same name appear together.</small></label>
+                {!!data.artShelves?.length && <label>Assign to category<select value={work.shelf || ""} onChange={event => updateArtwork(index, { shelf: event.target.value })}><option value="">Unassigned</option>{Array.from(new Set([...(data.artShelves || []).map(s => s.name), ...(work.shelf ? [work.shelf] : [])])).map(name => <option key={name} value={name}>{name}</option>)}</select></label>}
                 <label>Description<textarea rows={2} value={work.description} onChange={event => updateArtwork(index, { description: event.target.value })}/></label>
                 <div className="artwork-edit-title"><label>Year<input value={work.year || ""} onChange={event => updateArtwork(index, { year: event.target.value })} placeholder="2026"/></label><label>Tools<input value={work.tools.join(", ")} onChange={event => updateArtwork(index, { tools: event.target.value.split(",").map(tool => tool.trim()).filter(Boolean) })} placeholder="Photoshop, After Effects"/></label></div>
                 <label className="artwork-image-replace">Upload video to Neon<input type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" disabled={busy} onChange={event => { void uploadArtworkVideo(index, event.target.files?.[0]); event.target.value = ""; }}/><small>MP4, WebM or MOV, up to 250 MB. MOV converts to a 1080p-or-smaller MP4; the original stays in Neon.</small></label>

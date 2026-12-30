@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import type { Artwork } from "./data";
 import styles from "./art.module.css";
 
@@ -12,6 +13,33 @@ export default function MediaViewer({ work }: { work: Artwork }) {
   const [videoError, setVideoError] = useState("");
   const resolving = useRef<Promise<string> | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!playing) return;
+    const video = videoRef.current;
+    const stop = () => {
+      video?.pause();
+      if (video) {
+        video.removeAttribute("src");
+        video.load();
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        stop();
+        setPlaying(false);
+        setWaiting(false);
+      }
+    };
+    window.addEventListener("pagehide", stop);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", stop);
+      document.removeEventListener("visibilitychange", onVisibility);
+      stop();
+    };
+  }, [playing, pathname, work.slug]);
 
   function preparePlayback() {
     if (!work.videoSrc) return Promise.resolve("");

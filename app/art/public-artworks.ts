@@ -37,8 +37,13 @@ export async function getArtArchive(usernameInput?: string) {
   if (!username) return { artworks: fallbackArtworks, artist: fallbackArtist };
   const saved = await portfolio(username, true) as Record<string, unknown> | null;
   const artworkData = saved?.artworks;
+  const shelves = Array.isArray(saved?.artShelves) ? saved.artShelves as { name?: unknown; color?: unknown }[] : [];
   const currentArtworks = Array.isArray(artworkData) ? artworkData.filter(isArtwork).map((work) => ({
     ...work,
+    shelfColor: (() => {
+      const color = shelves.find(shelf => shelf.name === work.shelf?.trim())?.color;
+      return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) ? color : undefined;
+    })(),
     shelf: typeof work.shelf === "string" ? work.shelf.trim().slice(0, 60) : undefined,
     tools: Array.isArray(work.tools) ? work.tools : [],
     description: typeof work.description === "string" ? work.description : "",

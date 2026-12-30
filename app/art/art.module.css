@@ -1007,6 +1007,19 @@
   .bookshelf { padding: 8px 8px 12px; box-shadow: 0 0 0 3px #291c13, 4px 6px #18130f; }
   .shelfBooks { padding: 16px 8px 0; }
 }
+.bookshelf[data-custom-color="true"] {
+  --wood-dark: color-mix(in srgb, var(--shelf-color), #151515 70%);
+  --wood-mid: color-mix(in srgb, var(--shelf-color), #151515 38%);
+  --wood-light: color-mix(in srgb, var(--shelf-color), white 20%);
+  background: repeating-linear-gradient(90deg, var(--wood-dark) 0 4px, var(--wood-light) 4px 8px, var(--wood-mid) 8px 20px);
+}
+.bookshelf[data-custom-color="true"] .shelfLabel {
+  background: var(--wood-dark);
+  color: #fff;
+}
+.bookshelf[data-custom-color="true"] .shelfBooks {
+  background: repeating-linear-gradient(90deg, var(--wood-dark) 0 44px, var(--wood-mid) 44px 48px, var(--wood-dark) 48px 96px);
+}
 
 .atlas { display: grid; gap: 16px; }
 .atlasMap {
