@@ -1,7 +1,7 @@
 import "server-only";
 import { Files } from "files-sdk";
 import { neon } from "files-sdk/neon";
-import { S3Client, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, GetObjectCommand, HeadObjectCommand, PutObjectCommand, ListObjectsV2Command, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand } from "@aws-sdk/client-s3";
 import sharp from "sharp";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
@@ -30,6 +30,84 @@ async function videoSchema() {
   await database().query(`CREATE TABLE IF NOT EXISTS portfolio_videos (id UUID PRIMARY KEY, file_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', username TEXT NOT NULL REFERENCES portfolio_accounts(username) ON UPDATE CASCADE ON DELETE CASCADE, content_type TEXT NOT NULL, size_bytes BIGINT NOT NULL, uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
 }
 export const maxVideoBytes = 250 * 1024 * 1024;
+// Console uploads at the bucket root belong to the portfolio owner.
+export async function listConsoleVideos() {
+  const result = await storageClient().send(new ListObjectsV2Command({ Bucket: videoBucket, Delimiter: "/", MaxKeys: 1000 }));
+  return (result.Contents || []).filter(item => item.Key && /\.(mp4|webm)$/i.test(item.Key) && (item.Size || 0) > 0)
+    .map(item => ({ key: item.Key!, title: item.Key!.replace(/\.[^.]+$/, ""), size: item.Size || 0, date: item.LastModified?.toISOString() || new Date().toISOString() }));
+}
+
+export async function importConsoleVideo(username: string, key: string) {
+  if (key.includes("/") || !/\.(mp4|webm)$/i.test(key)) throw new Error("Invalid video.");
+  const head = await storageClient().send(new HeadObjectCommand({ Bucket: videoBucket, Key: key }));
+  const contentType = key.toLowerCase().endsWith(".mp4") ? "video/mp4" : "video/webm";
+  if (!head.ContentLength || head.ContentLength > maxVideoBytes) throw new Error("Invalid video size.");
+  await videoSchema();
+  const id = randomUUID();
+  const result = await database().query<{ id: string }>(
+    "INSERT INTO portfolio_videos(id,file_key,title,username,content_type,size_bytes) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(file_key) DO UPDATE SET title=portfolio_videos.title WHERE portfolio_videos.username=EXCLUDED.username RETURNING id",
+    [id, key, key.replace(/\.[^.]+$/, "").slice(0, 200), username, contentType, head.ContentLength],
+  );
+  if (!result.rows[0]) throw new Error("Video already belongs to another account.");
+  return { url: `/api/video?id=${result.rows[0].id}` };
+}
+export const videoPartBytes = 6 * 1024 * 1024;
+
+async function uploadSchema() {
+  await videoSchema();
+  await database().query(`CREATE TABLE IF NOT EXISTS portfolio_video_uploads (
+    id UUID PRIMARY KEY, username TEXT NOT NULL, file_key TEXT NOT NULL, upload_id TEXT NOT NULL,
+    content_type TEXT NOT NULL, size_bytes BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`);
+}
+
+export async function startVideoTransfer(username: string, contentType: string, size: number) {
+  await uploadSchema();
+  const id = randomUUID();
+  const key = `videos/${username}/${id}.${contentType === "video/mp4" ? "mp4" : "webm"}`;
+  const result = await storageClient().send(new CreateMultipartUploadCommand({ Bucket: videoBucket, Key: key, ContentType: contentType }));
+  if (!result.UploadId) throw new Error("Could not start storage upload.");
+  await database().query("INSERT INTO portfolio_video_uploads(id,username,file_key,upload_id,content_type,size_bytes) VALUES($1,$2,$3,$4,$5,$6)", [id, username, key, result.UploadId, contentType, size]);
+  return { id, partBytes: videoPartBytes };
+}
+
+async function videoTransfer(username: string, id: string) {
+  await uploadSchema();
+  const result = await database().query<{ file_key: string; upload_id: string; content_type: string; size_bytes: string }>(
+    "SELECT file_key,upload_id,content_type,size_bytes FROM portfolio_video_uploads WHERE id=$1 AND username=$2", [id, username],
+  );
+  if (!result.rows[0]) throw new Error("Upload session expired.");
+  return result.rows[0];
+}
+
+export async function sendVideoPart(username: string, id: string, part: number, bytes: Buffer) {
+  const session = await videoTransfer(username, id);
+  const size = Number(session.size_bytes);
+  const parts = Math.ceil(size / videoPartBytes);
+  const expected = part === parts ? size - (part - 1) * videoPartBytes : videoPartBytes;
+  if (!Number.isInteger(part) || part < 1 || part > parts || bytes.length !== expected) throw new Error("Invalid video part.");
+  const result = await storageClient().send(new UploadPartCommand({ Bucket: videoBucket, Key: session.file_key, UploadId: session.upload_id, PartNumber: part, Body: bytes }));
+  if (!result.ETag) throw new Error("Storage did not confirm the video part.");
+  return result.ETag;
+}
+
+export async function completeVideoTransfer(username: string, id: string, etags: string[], title: string) {
+  const session = await videoTransfer(username, id);
+  if (etags.length !== Math.ceil(Number(session.size_bytes) / videoPartBytes) || etags.some(tag => typeof tag !== "string" || !tag)) throw new Error("Missing video parts.");
+  await storageClient().send(new CompleteMultipartUploadCommand({
+    Bucket: videoBucket, Key: session.file_key, UploadId: session.upload_id,
+    MultipartUpload: { Parts: etags.map((ETag, index) => ({ ETag, PartNumber: index + 1 })) },
+  }));
+  const url = await finishVideo(username, id, session.content_type, title);
+  await database().query("DELETE FROM portfolio_video_uploads WHERE id=$1 AND username=$2", [id, username]);
+  return url;
+}
+
+export async function abortVideoTransfer(username: string, id: string) {
+  const session = await videoTransfer(username, id);
+  await storageClient().send(new AbortMultipartUploadCommand({ Bucket: videoBucket, Key: session.file_key, UploadId: session.upload_id }));
+  await database().query("DELETE FROM portfolio_video_uploads WHERE id=$1 AND username=$2", [id, username]);
+}
 export async function prepareVideo(username: string, contentType: string) {
   await videoSchema();
   const id = randomUUID();

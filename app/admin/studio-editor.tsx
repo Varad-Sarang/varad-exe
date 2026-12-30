@@ -7,6 +7,7 @@ import { servicePackages as defaultServicePackages, type ServicePackage } from "
 import { artworks as defaultArtworks, categories as artCategories, type Artwork } from "@/app/art/data";
 import { transferFile, UploadIndicator, type UploadProgress } from "./upload-progress";
 import MediaLibrary, { type MediaItem } from "./media-library";
+import { uploadVideo } from "./video-transfer";
 import { artworkPreview } from "@/app/art/art-preview";
 
 type Project = { title: string; description: string; color: string; featured: boolean; image?: string; technologies?: string[]; role?: string; year?: string; githubUrl?: string; liveUrl?: string; problem?: string; solution?: string; outcome?: string };
@@ -283,25 +284,8 @@ export default function Admin() {
     if (!contentType || file.size > 250 * 1024 * 1024) { finishUpload("error"); notify("Choose an MP4 or WebM under 250 MB."); return; }
     setBusy(true);
     try {
-      const request = async (body: object) => {
-        const response = await fetch("/api/video", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Could not prepare video upload.");
-        return result;
-      };
-      const { id, upload } = await request({ contentType, size: file.size });
-      let response: { status: number; text: string };
-      if (upload.method === "POST") {
-        const form = new FormData();
-        for (const [key, value] of Object.entries(upload.fields)) form.append(key, String(value));
-        form.append("file", file);
-        response = await transferFile(upload.url, "POST", form, {}, reportProgress);
-      } else {
-        response = await transferFile(upload.url, "PUT", file, upload.headers || {}, reportProgress);
-      }
-      if (response.status < 200 || response.status >= 300) throw new Error("Video upload failed. Check storage access and try again.");
-      const result = await request({ id, contentType, title: data.artworks[index].title });
-      updateArtwork(index, { videoSrc: result.url });
+      const url = await uploadVideo(file, contentType, data.artworks[index].title, reportProgress);
+      updateArtwork(index, { videoSrc: url });
       finishUpload("complete");
       notify("Video uploaded to your draft.");
     } catch (error) { finishUpload("error"); notify(error instanceof Error ? error.message : "Could not upload video."); }
@@ -407,7 +391,10 @@ export default function Admin() {
             <div className="artwork-edit-list">{data.artworks.map((work, index) => <article className="artwork-edit" key={work.slug}>
               <Image src={artworkPreview(work.image)} alt="" width={88} height={112} unoptimized/>
               <div className="artwork-edit-fields">
-                <button type="button" onClick={() => { setLibraryTarget(work.slug); document.querySelector(".studio-library")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Choose from media library</button>
+                <div className="artwork-library-actions">
+                  <button type="button" onClick={() => { setLibraryTarget(work.slug); document.querySelector(".studio-library")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Select video or image from library</button>
+                  <small>Library videos attach to this artwork. Its image remains the thumbnail.</small>
+                </div>
                 <div className="artwork-edit-title"><label>Artwork title<input value={work.title} onChange={event => updateArtwork(index, { title: event.target.value })}/></label><label>Medium<select value={work.category} onChange={event => updateArtwork(index, { category: event.target.value as Artwork["category"] })}>{artCategories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}</select></label></div>
                 <label>Description<textarea rows={2} value={work.description} onChange={event => updateArtwork(index, { description: event.target.value })}/></label>
                 <div className="artwork-edit-title"><label>Year<input value={work.year || ""} onChange={event => updateArtwork(index, { year: event.target.value })} placeholder="2026"/></label><label>Tools<input value={work.tools.join(", ")} onChange={event => updateArtwork(index, { tools: event.target.value.split(",").map(tool => tool.trim()).filter(Boolean) })} placeholder="Photoshop, After Effects"/></label></div>

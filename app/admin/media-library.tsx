@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { transferFile, UploadIndicator, type UploadProgress } from "./upload-progress";
+import { uploadVideo } from "./video-transfer";
 
 type MediaItem = { id: string; title: string; size: number; date: string; kind: "image" | "video"; url: string };
 
@@ -15,6 +16,7 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [consoleVideos, setConsoleVideos] = useState<{ key: string; title: string; size: number }[] | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -27,6 +29,28 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+
+  async function browseNeon() {
+    setError("");
+    try {
+      const response = await fetch("/api/library-import", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not browse Neon.");
+      setConsoleVideos(data.items);
+    } catch (error) { setError(error instanceof Error ? error.message : "Could not browse Neon."); }
+  }
+
+  async function importVideo(key: string) {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/library-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not import video.");
+      setConsoleVideos(previous => previous?.filter(item => item.key !== key) || []);
+      setFilter("video"); setQuery(""); await refresh();
+    } catch (error) { setError(error instanceof Error ? error.message : "Could not import video."); }
+    finally { setBusy(false); }
+  }
 
   async function upload(file?: File) {
     if (!file) return;
@@ -46,21 +70,7 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
         const response = await transferFile("/api/library", "POST", form, {}, report);
         if (response.status < 200 || response.status >= 300) throw new Error("Image upload failed.");
       } else {
-        const request = async (body: object) => {
-          const response = await fetch("/api/video", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-          const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "Video upload failed.");
-          return data;
-        };
-        const { id, upload: target } = await request({ contentType: videoType, size: file.size });
-        const form = new FormData();
-        if (target.method === "POST") {
-          for (const [key, value] of Object.entries(target.fields)) form.append(key, String(value));
-          form.append("file", file);
-        }
-        const response = await transferFile(target.url, target.method, target.method === "POST" ? form : file, target.headers || {}, report);
-        if (response.status < 200 || response.status >= 300) throw new Error("Video upload failed.");
-        await request({ id, contentType: videoType, title: mediaTitle });
+        await uploadVideo(file, videoType, mediaTitle, report);
       }
       setProgress(p => p ? { ...p, loaded: file.size, phase: "complete" } : p);
       setTitle("");
@@ -79,6 +89,11 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
       <button type="button" disabled={busy} onClick={() => input.current?.click()}>＋ Upload media</button>
     </div>
     <UploadIndicator progress={progress}/>
+    <div><button type="button" onClick={() => void browseNeon()}>Browse Neon uploads</button></div>
+    {consoleVideos && <div className="studio-library-grid">{consoleVideos.length ? consoleVideos.map(item => <article key={item.key}>
+      <strong>{item.title}</strong><small>{(item.size / 1048576).toFixed(2)} MB</small>
+      <button type="button" disabled={busy} onClick={() => void importVideo(item.key)}>Import video</button>
+    </article>) : <p>No unimported videos found at the bucket root.</p>}</div>}
     {error && <p role="alert">{error} <button type="button" onClick={() => { setError(""); void refresh(); }}>Retry library</button></p>}
     <div className="studio-library-filters"><input aria-label="Search media" placeholder="Search media" value={query} onChange={e => setQuery(e.target.value)}/>
       <select aria-label="Media type" value={filter} onChange={e => setFilter(e.target.value as typeof filter)}><option value="all">All media</option><option value="image">Images</option><option value="video">Videos</option></select>
