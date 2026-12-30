@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { servicePackages as defaultServicePackages, type ServicePackage } from "@/app/paid-works/packages";
 import { artworks as defaultArtworks, categories as artCategories, type Artwork } from "@/app/art/data";
 import { transferFile, UploadIndicator, type UploadProgress } from "./upload-progress";
+import MediaLibrary, { type MediaItem } from "./media-library";
+import { artworkPreview } from "@/app/art/art-preview";
 
 type Project = { title: string; description: string; color: string; featured: boolean; image?: string; technologies?: string[]; role?: string; year?: string; githubUrl?: string; liveUrl?: string; problem?: string; solution?: string; outcome?: string };
 type Creative = { title: string; image: string };
@@ -128,6 +130,7 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [uploadCard, setUploadCard] = useState<string | null>(null);
+  const [libraryTarget, setLibraryTarget] = useState<string | null>(null);
   const beginUpload = (file: File, item = 1, count = 1) => {
     setUploadProgress({ name: file.name, loaded: 0, total: file.size, phase: "uploading", item, count });
     return (fraction: number) => setUploadProgress(previous => previous ? {
@@ -219,6 +222,22 @@ export default function Admin() {
   };
   const updateArtwork = (index: number, changes: Partial<Artwork>) => {
     update("artworks", data.artworks.map((work, itemIndex) => itemIndex === index ? { ...work, ...changes, placeholder: changes.image ? false : work.placeholder } : work));
+  };
+  const useLibraryMedia = (item: MediaItem) => {
+    const index = data.artworks.findIndex(work => work.slug === libraryTarget);
+    if (index >= 0) {
+      updateArtwork(index, item.kind === "video" ? { videoSrc: item.url } : { image: item.url });
+    } else {
+      const artwork: Artwork = {
+        slug: `library-${Date.now()}`, title: item.title, category: item.kind === "video" ? "video-edits" : "digital-art",
+        image: item.kind === "image" ? item.url : "/art/placeholders/signal.svg",
+        alt: item.title, description: "", tools: [], featured: false, placeholder: item.kind === "video",
+        ...(item.kind === "video" ? { videoSrc: item.url } : {}),
+      };
+      update("artworks", [...data.artworks, artwork]);
+    }
+    setLibraryTarget(null);
+    notify("Media added to your draft.");
   };
   const moveArtwork = (index: number, direction: number) => {
     const next = [...data.artworks];
@@ -380,12 +399,15 @@ export default function Admin() {
           </div>}
 
           {section === 4 && <div className="form-card"><div className="form-card-head"><span>05</span><div><b>Art archive / independent collection</b><small>This separate archive powers your public /art pages after publishing.</small></div><i>◈</i></div>
+            {libraryTarget && <p className="hint">Select media below for {data.artworks.find(work => work.slug === libraryTarget)?.title || "this artwork"}. <button type="button" onClick={() => setLibraryTarget(null)}>Cancel selection</button></p>}
+            <MediaLibrary onSelect={useLibraryMedia} selecting={Boolean(libraryTarget)}/>
             {!uploadCard && <UploadIndicator progress={uploadProgress}/>}
             <input ref={artInput} hidden className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e => void addArtworks(e.target.files)}/>
             <button type="button" className="add-project upload-projects" disabled={busy} onClick={() => artInput.current?.click()}><span>＋</span><b>{busy ? "Preparing artwork…" : "Add artwork to archive"}</b><small>Select multiple images · JPG, PNG, or WebP · originals up to 12 MB each</small></button>
             <div className="artwork-edit-list">{data.artworks.map((work, index) => <article className="artwork-edit" key={work.slug}>
-              <Image src={work.image} alt="" width={88} height={112} unoptimized/>
+              <Image src={artworkPreview(work.image)} alt="" width={88} height={112} unoptimized/>
               <div className="artwork-edit-fields">
+                <button type="button" onClick={() => { setLibraryTarget(work.slug); document.querySelector(".studio-library")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Choose from media library</button>
                 <div className="artwork-edit-title"><label>Artwork title<input value={work.title} onChange={event => updateArtwork(index, { title: event.target.value })}/></label><label>Medium<select value={work.category} onChange={event => updateArtwork(index, { category: event.target.value as Artwork["category"] })}>{artCategories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}</select></label></div>
                 <label>Description<textarea rows={2} value={work.description} onChange={event => updateArtwork(index, { description: event.target.value })}/></label>
                 <div className="artwork-edit-title"><label>Year<input value={work.year || ""} onChange={event => updateArtwork(index, { year: event.target.value })} placeholder="2026"/></label><label>Tools<input value={work.tools.join(", ")} onChange={event => updateArtwork(index, { tools: event.target.value.split(",").map(tool => tool.trim()).filter(Boolean) })} placeholder="Photoshop, After Effects"/></label></div>

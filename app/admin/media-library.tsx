@@ -1,0 +1,95 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { transferFile, UploadIndicator, type UploadProgress } from "./upload-progress";
+
+type MediaItem = { id: string; title: string; size: number; date: string; kind: "image" | "video"; url: string };
+
+export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item: MediaItem) => void; selecting: boolean }) {
+  const [items, setItems] = useState<MediaItem[]>([]);
+  const [query, setQuery] = useState("");
+  const [title, setTitle] = useState("");
+  const [filter, setFilter] = useState<"all" | "image" | "video">("all");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const input = useRef<HTMLInputElement>(null);
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/library", { cache: "no-store" });
+      const data = await response.json() as { items?: MediaItem[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not load media.");
+      setItems(data.items || []);
+    } catch (error) { setError(error instanceof Error ? error.message : "Could not load media."); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function upload(file?: File) {
+    if (!file) return;
+    const ext = file.name.toLowerCase().split(".").pop();
+    const videoType = ext === "mp4" ? "video/mp4" : ext === "webm" ? "video/webm" : "";
+    const image = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
+    if ((!image && !videoType) || file.size > (image ? 12 : 250) * 1024 * 1024) {
+      setError("Choose a JPG, PNG or WebP up to 12 MB, or MP4/WebM up to 250 MB."); return;
+    }
+    setBusy(true); setError("");
+    setProgress({ name: file.name, loaded: 0, total: file.size, phase: "uploading", item: 1, count: 1 });
+    const report = (fraction: number) => setProgress(p => p ? { ...p, loaded: Math.round(file.size * fraction), phase: fraction >= 1 ? "processing" : "uploading" } : p);
+    const mediaTitle = title.trim().slice(0, 200) || file.name.replace(/\.[^.]+$/, "");
+    try {
+      if (image) {
+        const form = new FormData(); form.append("file", file); form.append("title", mediaTitle);
+        const response = await transferFile("/api/library", "POST", form, {}, report);
+        if (response.status < 200 || response.status >= 300) throw new Error("Image upload failed.");
+      } else {
+        const request = async (body: object) => {
+          const response = await fetch("/api/video", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Video upload failed.");
+          return data;
+        };
+        const { id, upload: target } = await request({ contentType: videoType, size: file.size });
+        const form = new FormData();
+        if (target.method === "POST") {
+          for (const [key, value] of Object.entries(target.fields)) form.append(key, String(value));
+          form.append("file", file);
+        }
+        const response = await transferFile(target.url, target.method, target.method === "POST" ? form : file, target.headers || {}, report);
+        if (response.status < 200 || response.status >= 300) throw new Error("Video upload failed.");
+        await request({ id, contentType: videoType, title: mediaTitle });
+      }
+      setProgress(p => p ? { ...p, loaded: file.size, phase: "complete" } : p);
+      setTitle("");
+      await refresh();
+    } catch (error) {
+      setProgress(p => p ? { ...p, phase: "error" } : p);
+      setError(error instanceof Error ? error.message : "Upload failed.");
+    } finally { setBusy(false); if (input.current) input.current.value = ""; }
+  }
+
+  const visible = items.filter(item => (filter === "all" || item.kind === filter) && item.title.toLowerCase().includes(query.toLowerCase()));
+  return <section className="studio-library" aria-label="Media library">
+    <div className="studio-library-heading"><div><b>Media library</b><p>Upload once, preview and reuse in your artwork cards.</p></div>
+      <input aria-label="New media title" placeholder="Media title (optional)" value={title} maxLength={200} onChange={e => setTitle(e.target.value)}/>
+      <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm" onChange={event => void upload(event.target.files?.[0])}/>
+      <button type="button" disabled={busy} onClick={() => input.current?.click()}>＋ Upload media</button>
+    </div>
+    <UploadIndicator progress={progress}/>
+    {error && <p role="alert">{error} <button type="button" onClick={() => { setError(""); void refresh(); }}>Retry library</button></p>}
+    <div className="studio-library-filters"><input aria-label="Search media" placeholder="Search media" value={query} onChange={e => setQuery(e.target.value)}/>
+      <select aria-label="Media type" value={filter} onChange={e => setFilter(e.target.value as typeof filter)}><option value="all">All media</option><option value="image">Images</option><option value="video">Videos</option></select>
+    </div>
+    {loading ? <p>Loading library…</p> : !visible.length ? <p>No matching media yet.</p> : <div className="studio-library-grid">{visible.map(item => <article key={`${item.kind}-${item.id}`}>
+      {item.kind === "image" ? <div className="studio-library-thumb">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={item.url.startsWith("/api/library-image") || item.url.startsWith("/api/media") ? item.url + "&preview=1" : item.url} alt="" loading="lazy"/></div>
+        : selected === item.id ? <video src={item.url} controls playsInline preload="metadata"/> : <button type="button" className="studio-library-thumb" onClick={() => setSelected(item.id)}>▶ Preview video</button>}
+      <strong>{item.title}</strong><small>{item.kind} · {(item.size / 1048576).toFixed(2)} MB · {new Date(item.date).toLocaleDateString()}</small>
+      <button type="button" onClick={() => onSelect(item)}>{selecting ? "Attach to artwork" : "Use in new artwork"}</button>
+    </article>)}</div>}
+  </section>;
+}
+
+export type { MediaItem };

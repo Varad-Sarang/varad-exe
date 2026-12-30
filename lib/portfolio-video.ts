@@ -1,7 +1,8 @@
 import "server-only";
 import { Files } from "files-sdk";
 import { neon } from "files-sdk/neon";
-import { S3Client, GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import sharp from "sharp";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
@@ -49,4 +50,54 @@ export async function signedVideo(id: string) {
   const result = await database().query<{ file_key: string }>("SELECT file_key FROM portfolio_videos WHERE id=$1", [id]);
   if (!result.rows[0]) return null;
   return getSignedUrl(storageClient(), new GetObjectCommand({ Bucket: videoBucket, Key: result.rows[0].file_key }), { expiresIn: 3600 });
+}
+
+export async function listAccountVideos(username: string) {
+  await videoSchema();
+  const result = await database().query<{ id: string; title: string; size_bytes: string; uploaded_at: Date }>(
+    "SELECT id,title,size_bytes,uploaded_at FROM portfolio_videos WHERE username=$1 ORDER BY uploaded_at DESC LIMIT 500", [username],
+  );
+  return result.rows.map(row => ({
+    id: row.id, title: row.title, size: Number(row.size_bytes), date: row.uploaded_at.toISOString(),
+    kind: "video" as const, url: `/api/video?id=${row.id}`,
+  }));
+}
+
+async function imageSchema() {
+  await database().query(`CREATE TABLE IF NOT EXISTS portfolio_library_images (
+    id UUID PRIMARY KEY, file_key TEXT NOT NULL UNIQUE, preview_key TEXT NOT NULL,
+    title TEXT NOT NULL, username TEXT NOT NULL REFERENCES portfolio_accounts(username) ON UPDATE CASCADE ON DELETE CASCADE,
+    content_type TEXT NOT NULL, size_bytes BIGINT NOT NULL, uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`);
+}
+
+export async function saveLibraryImage(username: string, file: File, title: string) {
+  if (file.size > 12 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Invalid image.");
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const preview = await sharp(bytes, { limitInputPixels: 64_000_000 }).rotate().resize({ width: 320, height: 440, fit: "inside", withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
+  const id = randomUUID();
+  const key = `images/${username}/${id}`;
+  const previewKey = `${key}-preview.webp`;
+  const client = storageClient();
+  await client.send(new PutObjectCommand({ Bucket: videoBucket, Key: key, Body: bytes, ContentType: file.type }));
+  await client.send(new PutObjectCommand({ Bucket: videoBucket, Key: previewKey, Body: preview, ContentType: "image/webp" }));
+  await imageSchema();
+  await database().query("INSERT INTO portfolio_library_images(id,file_key,preview_key,title,username,content_type,size_bytes) VALUES($1,$2,$3,$4,$5,$6,$7)", [id, key, previewKey, title, username, file.type, file.size]);
+  return { id, title, size: file.size, date: new Date().toISOString(), kind: "image" as const, url: `/api/library-image?id=${id}` };
+}
+
+export async function listLibraryImages(username: string) {
+  await imageSchema();
+  const result = await database().query<{ id: string; title: string; size_bytes: string; uploaded_at: Date }>(
+    "SELECT id,title,size_bytes,uploaded_at FROM portfolio_library_images WHERE username=$1 ORDER BY uploaded_at DESC LIMIT 500", [username],
+  );
+  return result.rows.map(row => ({ id: row.id, title: row.title, size: Number(row.size_bytes), date: row.uploaded_at.toISOString(), kind: "image" as const, url: `/api/library-image?id=${row.id}` }));
+}
+
+export async function signedLibraryImage(id: string, preview: boolean) {
+  await imageSchema();
+  const result = await database().query<{ file_key: string; preview_key: string }>("SELECT file_key,preview_key FROM portfolio_library_images WHERE id=$1", [id]);
+  const row = result.rows[0];
+  if (!row) return null;
+  return getSignedUrl(storageClient(), new GetObjectCommand({ Bucket: videoBucket, Key: preview ? row.preview_key : row.file_key }), { expiresIn: 3600 });
 }

@@ -318,6 +318,19 @@ export async function savePortfolioMedia(usernameInput: string, contentType: str
   return id;
 }
 
+export async function listPortfolioMedia(usernameInput: string) {
+  const username = normalizeUsername(usernameInput);
+  if (!pool) return [];
+  await ensureDatabase();
+  const result = await pool.query<{ id: string; content_type: string; size: string; created_at: Date }>(
+    "SELECT id,content_type,octet_length(bytes)::text AS size,created_at FROM portfolio_media WHERE username=$1 ORDER BY created_at DESC LIMIT 500", [username],
+  );
+  return result.rows.map(row => ({
+    id: row.id, title: `Artwork ${row.id.slice(0, 8)}`, size: Number(row.size), date: row.created_at.toISOString(),
+    kind: "image" as const, url: `/api/media?username=${encodeURIComponent(username)}&id=${row.id}`,
+  }));
+}
+
 export async function getPortfolioMedia(usernameInput: string, id: string) {
   const username = normalizeUsername(usernameInput);
   if (!/^[a-f0-9]{36}$/.test(id)) return null;
