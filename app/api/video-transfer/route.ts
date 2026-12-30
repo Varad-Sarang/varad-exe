@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     if (!account) return Response.json({ error: "Sign in to upload videos." }, { status: 401 });
     const body = await request.json() as { action?: string; id?: string; size?: number; contentType?: string; etags?: string[]; title?: string };
     if (body.action === "start") {
-      if (!body.size || !Number.isSafeInteger(body.size) || body.size < 1 || body.size > maxVideoBytes || !["video/mp4", "video/webm"].includes(body.contentType || "")) return Response.json({ error: "Choose an MP4 or WebM under 250 MB." }, { status: 400 });
+      if (!body.size || !Number.isSafeInteger(body.size) || body.size < 1 || body.size > maxVideoBytes || !["video/mp4", "video/webm", "video/quicktime"].includes(body.contentType || "")) return Response.json({ error: "Choose an MP4, WebM or MOV under 250 MB." }, { status: 400 });
       return Response.json(await startVideoTransfer(account.username, body.contentType!, body.size));
     }
     if (!body.id || !uuid.test(body.id)) return Response.json({ error: "Invalid upload session." }, { status: 400 });

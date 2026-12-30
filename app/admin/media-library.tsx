@@ -55,10 +55,10 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
   async function upload(file?: File) {
     if (!file) return;
     const ext = file.name.toLowerCase().split(".").pop();
-    const videoType = ext === "mp4" ? "video/mp4" : ext === "webm" ? "video/webm" : "";
+    const videoType = ext === "mp4" ? "video/mp4" : ext === "webm" ? "video/webm" : ext === "mov" ? "video/quicktime" : "";
     const image = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
     if ((!image && !videoType) || file.size > (image ? 12 : 250) * 1024 * 1024) {
-      setError("Choose a JPG, PNG or WebP up to 12 MB, or MP4/WebM up to 250 MB."); return;
+      setError("Choose a JPG, PNG or WebP up to 12 MB, or MP4/WebM/MOV up to 250 MB."); return;
     }
     setBusy(true); setError("");
     setProgress({ name: file.name, loaded: 0, total: file.size, phase: "uploading", item: 1, count: 1 });
@@ -85,7 +85,7 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
   return <section className="studio-library" aria-label="Media library">
     <div className="studio-library-heading"><div><b>Media library</b><p>Upload once, preview and reuse in your artwork cards.</p></div>
       <input aria-label="New media title" placeholder="Media title (optional)" value={title} maxLength={200} onChange={e => setTitle(e.target.value)}/>
-      <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm" onChange={event => void upload(event.target.files?.[0])}/>
+      <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" onChange={event => void upload(event.target.files?.[0])}/>
       <button type="button" disabled={busy} onClick={() => input.current?.click()}>＋ Upload media</button>
     </div>
     <UploadIndicator progress={progress}/>

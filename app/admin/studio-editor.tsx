@@ -280,8 +280,8 @@ export default function Admin() {
     if (!file) return;
     setUploadCard(data.artworks[index]?.slug || null);
     const reportProgress = beginUpload(file);
-    const contentType = ["video/mp4", "video/webm"].includes(file.type) ? file.type : file.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : file.name.toLowerCase().endsWith(".webm") ? "video/webm" : "";
-    if (!contentType || file.size > 250 * 1024 * 1024) { finishUpload("error"); notify("Choose an MP4 or WebM under 250 MB."); return; }
+    const contentType = file.name.toLowerCase().endsWith(".mov") ? "video/quicktime" : ["video/mp4", "video/webm"].includes(file.type) ? file.type : file.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : file.name.toLowerCase().endsWith(".webm") ? "video/webm" : "";
+    if (!contentType || file.size > 250 * 1024 * 1024) { finishUpload("error"); notify("Choose an MP4, WebM or MOV under 250 MB."); return; }
     setBusy(true);
     try {
       const url = await uploadVideo(file, contentType, data.artworks[index].title, reportProgress);
@@ -398,7 +398,7 @@ export default function Admin() {
                 <div className="artwork-edit-title"><label>Artwork title<input value={work.title} onChange={event => updateArtwork(index, { title: event.target.value })}/></label><label>Medium<select value={work.category} onChange={event => updateArtwork(index, { category: event.target.value as Artwork["category"] })}>{artCategories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}</select></label></div>
                 <label>Description<textarea rows={2} value={work.description} onChange={event => updateArtwork(index, { description: event.target.value })}/></label>
                 <div className="artwork-edit-title"><label>Year<input value={work.year || ""} onChange={event => updateArtwork(index, { year: event.target.value })} placeholder="2026"/></label><label>Tools<input value={work.tools.join(", ")} onChange={event => updateArtwork(index, { tools: event.target.value.split(",").map(tool => tool.trim()).filter(Boolean) })} placeholder="Photoshop, After Effects"/></label></div>
-                <label className="artwork-image-replace">Upload video to Neon<input type="file" accept="video/mp4,video/webm,.mp4,.webm" disabled={busy} onChange={event => { void uploadArtworkVideo(index, event.target.files?.[0]); event.target.value = ""; }}/><small>MP4 or WebM, up to 250 MB. Original resolution is preserved.</small></label>
+                <label className="artwork-image-replace">Upload video to Neon<input type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" disabled={busy} onChange={event => { void uploadArtworkVideo(index, event.target.files?.[0]); event.target.value = ""; }}/><small>MP4, WebM or MOV, up to 250 MB. MOV converts to a 1080p-or-smaller MP4; the original stays in Neon.</small></label>
                 {uploadCard === work.slug && <UploadIndicator progress={uploadProgress}/>}
                 {work.videoSrc && <button type="button" onClick={() => updateArtwork(index, { videoSrc: "" })}>Remove video preview</button>}
                 <label>Video preview URL<input value={work.videoSrc || ""} onChange={event => updateArtwork(index, { videoSrc: event.target.value })} placeholder="https://your-video-host.com/film.mp4"/><small>Uploaded videos appear here automatically. You can also use a direct video URL.</small></label>

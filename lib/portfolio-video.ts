@@ -6,6 +6,14 @@ import sharp from "sharp";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import ffmpegPath from "ffmpeg-static";
+import { spawn } from "node:child_process";
+import { createWriteStream, createReadStream } from "node:fs";
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pipeline } from "node:stream/promises";
+import type { Readable } from "node:stream";
 
 export const videoBucket = "uploads";
 export function videoFiles() {
@@ -64,7 +72,7 @@ async function uploadSchema() {
 export async function startVideoTransfer(username: string, contentType: string, size: number) {
   await uploadSchema();
   const id = randomUUID();
-  const key = `videos/${username}/${id}.${contentType === "video/mp4" ? "mp4" : "webm"}`;
+  const key = `videos/${username}/${id}.${contentType === "video/mp4" ? "mp4" : contentType === "video/quicktime" ? "mov" : "webm"}`;
   const result = await storageClient().send(new CreateMultipartUploadCommand({ Bucket: videoBucket, Key: key, ContentType: contentType }));
   if (!result.UploadId) throw new Error("Could not start storage upload.");
   await database().query("INSERT INTO portfolio_video_uploads(id,username,file_key,upload_id,content_type,size_bytes) VALUES($1,$2,$3,$4,$5,$6)", [id, username, key, result.UploadId, contentType, size]);
@@ -98,6 +106,30 @@ export async function completeVideoTransfer(username: string, id: string, etags:
     Bucket: videoBucket, Key: session.file_key, UploadId: session.upload_id,
     MultipartUpload: { Parts: etags.map((ETag, index) => ({ ETag, PartNumber: index + 1 })) },
   }));
+  if (session.content_type === "video/quicktime") {
+    const client = storageClient();
+    const dir = await mkdtemp(path.join(tmpdir(), "portfolio-convert-"));
+    try {
+      const input = path.join(dir, "source.mov");
+      const output = path.join(dir, "playback.mp4");
+      const source = await client.send(new GetObjectCommand({ Bucket: videoBucket, Key: session.file_key }));
+      if (!source.Body || !ffmpegPath) throw new Error("Video conversion is unavailable.");
+      const executable = ffmpegPath;
+      await pipeline(source.Body as Readable, createWriteStream(input));
+      await new Promise<void>((resolve, reject) => {
+        const process = spawn(executable, ["-nostdin", "-y", "-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", output], { stdio: "ignore" });
+        process.on("error", reject);
+        process.on("close", code => code === 0 ? resolve() : reject(new Error("MOV conversion failed.")));
+      });
+      const converted = `videos/${username}/${id}.mp4`;
+      const size = (await stat(output)).size;
+      await client.send(new PutObjectCommand({ Bucket: videoBucket, Key: converted, Body: createReadStream(output), ContentLength: size, ContentType: "video/mp4" }));
+      await videoSchema();
+      await database().query("INSERT INTO portfolio_videos(id,file_key,title,username,content_type,size_bytes) VALUES($1,$2,$3,$4,'video/mp4',$5) ON CONFLICT(id) DO NOTHING", [id, converted, title, username, size]);
+      await database().query("DELETE FROM portfolio_video_uploads WHERE id=$1 AND username=$2", [id, username]);
+      return `/api/video?id=${id}`;
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
   const url = await finishVideo(username, id, session.content_type, title);
   await database().query("DELETE FROM portfolio_video_uploads WHERE id=$1 AND username=$2", [id, username]);
   return url;
