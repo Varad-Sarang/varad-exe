@@ -13,6 +13,7 @@ export default function MediaViewer({ work }: { work: Artwork }) {
   const [videoError, setVideoError] = useState("");
   const resolving = useRef<Promise<string> | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const triedStream = useRef(false);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -20,10 +21,6 @@ export default function MediaViewer({ work }: { work: Artwork }) {
     const video = videoRef.current;
     const stop = () => {
       video?.pause();
-      if (video) {
-        video.removeAttribute("src");
-        video.load();
-      }
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
@@ -47,7 +44,13 @@ export default function MediaViewer({ work }: { work: Artwork }) {
     const source = work.videoSrc;
     const localVideo = source.startsWith("/api/video?");
     resolving.current = (async () => {
-      const url = localVideo ? `${source}&format=stream` : source;
+      let url = source;
+      if (localVideo) {
+        const response = await fetch(`${source}&format=json`, { cache: "no-store" });
+        if (!response.ok) throw new Error("Video is unavailable.");
+        const data = await response.json() as { url?: string };
+        url = data.url || "";
+      }
       if (!url) throw new Error("Video is unavailable.");
       setVideoUrl(url);
       return url;
@@ -60,11 +63,26 @@ export default function MediaViewer({ work }: { work: Artwork }) {
   }
 
   async function startPlayback() {
+    triedStream.current = false;
     setVideoError("");
     setWaiting(true);
     setPlaying(true);
     try { await preparePlayback(); }
     catch { setWaiting(false); setPlaying(false); setVideoError("Video could not load. Please try again."); }
+  }
+  async function recoverPlayback() {
+    const source = work.videoSrc;
+    if (!triedStream.current && source?.startsWith("/api/video?")) {
+      triedStream.current = true;
+      setWaiting(true);
+      setVideoUrl(`${source}&format=stream`);
+      return;
+    }
+    setWaiting(false);
+    setPlaying(false);
+    resolving.current = null;
+    setVideoUrl("");
+    setVideoError("Video could not load. Please try again.");
   }
   if (work.before && work.after) return <div className={styles.compare}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -81,7 +99,7 @@ export default function MediaViewer({ work }: { work: Artwork }) {
     {playing && work.videoSrc ? <>
       <video ref={videoRef} controls autoPlay playsInline preload="auto" poster={work.image} aria-label={`${work.title} video preview`} src={videoUrl || undefined}
         onWaiting={() => setWaiting(true)} onPlaying={() => setWaiting(false)} onCanPlay={() => setWaiting(false)}
-        onError={() => { setWaiting(false); setPlaying(false); resolving.current = null; setVideoUrl(""); setVideoError("Video could not load. Please try again."); }}/>
+        onError={() => { if (videoUrl) void recoverPlayback(); }}/>
       {waiting && <span className={styles.mediaNote} role="status">Buffering video…</span>}
     </> : <>
       {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -238,7 +238,7 @@ export default function Admin() {
       updateArtwork(index, item.kind === "video" ? { videoSrc: item.url } : { image: item.url });
     } else {
       const artwork: Artwork = {
-        slug: `library-${Date.now()}`, title: item.title, category: item.kind === "video" ? "video-edits" : "digital-art",
+        slug: `library-${item.id}`, title: item.title, category: item.kind === "video" ? "video-edits" : "digital-art",
         image: item.kind === "image" ? item.url : "/art/placeholders/signal.svg",
         alt: item.title, description: "", tools: [], featured: false, placeholder: item.kind === "video",
         ...(item.kind === "video" ? { videoSrc: item.url } : {}),
@@ -265,7 +265,7 @@ export default function Admin() {
       for (const [index, file] of selected.entries()) {
         const image = await uploadArtworkImage(file, beginUpload(file, index + 1, selected.length));
         additions.push({
-          slug: `${fileTitle(file.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artwork"}-${Date.now()}-${index}`,
+          slug: `${fileTitle(file.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artwork"}-${crypto.randomUUID()}-${index}`,
           title: fileTitle(file.name), category: "digital-art", tools: [], description: "Add a short description of this artwork.",
           image, alt: `Artwork: ${fileTitle(file.name)}`, featured: false, placeholder: false,
         });
@@ -410,7 +410,7 @@ export default function Admin() {
                 {!!data.artShelves?.length && <label>Assign to category<select value={work.shelf || ""} onChange={event => updateArtwork(index, { shelf: event.target.value })}><option value="">Unassigned</option>{Array.from(new Set([...(data.artShelves || []).map(s => s.name), ...(work.shelf ? [work.shelf] : [])])).map(name => <option key={name} value={name}>{name}</option>)}</select></label>}
                 <label>Description<textarea rows={2} value={work.description} onChange={event => updateArtwork(index, { description: event.target.value })}/></label>
                 <div className="artwork-edit-title"><label>Year<input value={work.year || ""} onChange={event => updateArtwork(index, { year: event.target.value })} placeholder="2026"/></label><label>Tools<input value={work.tools.join(", ")} onChange={event => updateArtwork(index, { tools: event.target.value.split(",").map(tool => tool.trim()).filter(Boolean) })} placeholder="Photoshop, After Effects"/></label></div>
-                <label className="artwork-image-replace">Upload video to Neon<input type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" disabled={busy} onChange={event => { void uploadArtworkVideo(index, event.target.files?.[0]); event.target.value = ""; }}/><small>MP4, WebM or MOV, up to 250 MB. MOV converts to a 1080p-or-smaller MP4; the original stays in Neon.</small></label>
+                <label className="artwork-image-replace">Upload video to Neon<input type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" disabled={busy} onChange={event => { void uploadArtworkVideo(index, event.target.files?.[0]); event.target.value = ""; }}/><small>MP4, WebM or MOV, up to 250 MB. MOV converts to a 1080p-or-smaller MP4 with stereo AAC. The original is removed after verification.</small></label>
                 {uploadCard === work.slug && <UploadIndicator progress={uploadProgress}/>}
                 {work.videoSrc && <button type="button" onClick={() => updateArtwork(index, { videoSrc: "" })}>Remove video preview</button>}
                 <label>Video preview URL<input value={work.videoSrc || ""} onChange={event => updateArtwork(index, { videoSrc: event.target.value })} placeholder="https://your-video-host.com/film.mp4"/><small>Uploaded videos appear here automatically. You can also use a direct video URL.</small></label>

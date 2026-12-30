@@ -22,12 +22,12 @@ export default function PaidWorksPage({ username, initialPortfolio }: { username
   useEffect(() => {
     if (initialPortfolio) {
       const next = { ...defaults, ...initialPortfolio };
-      setData(next);
+      queueMicrotask(() => setData(next));
       if (!isDraftPreview()) storePortfolioCache(next, username);
       return;
     }
     const cached = getPortfolioCache(username);
-    if (cached) { try { setData({ ...defaults, ...JSON.parse(cached) }); } catch { /* Ignore stale cache and load from the server. */ } }
+    if (cached) { try { const next = { ...defaults, ...JSON.parse(cached) }; queueMicrotask(() => setData(next)); } catch { /* Ignore stale cache and load from the server. */ } }
     const query = new URLSearchParams({ public: "true" });
     if (username) query.set("username", username);
     if (isDraftPreview()) query.set("preview", "draft");

@@ -1,7 +1,7 @@
 import "server-only";
 import { Files } from "files-sdk";
 import { neon } from "files-sdk/neon";
-import { S3Client, GetObjectCommand, HeadObjectCommand, PutObjectCommand, ListObjectsV2Command, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand } from "@aws-sdk/client-s3";
+import { S3Client, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, ListObjectsV2Command, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand } from "@aws-sdk/client-s3";
 import sharp from "sharp";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
@@ -49,7 +49,7 @@ async function convertStoredMov(key: string, converted: string) {
     const executable = ffmpegPath;
     await pipeline(source.Body as Readable, createWriteStream(input));
     await new Promise<void>((resolve, reject) => {
-      const child = spawn(executable, ["-nostdin", "-y", "-i", input, "-map", "0:v:0", "-map", "0:a?", "-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", output], { stdio: "ignore" });
+      const child = spawn(executable, ["-nostdin", "-y", "-i", input, "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-profile:a", "aac_low", "-ac", "2", "-ar", "48000", "-b:a", "160k", "-movflags", "+faststart", output], { stdio: "ignore" });
       child.on("error", reject);
       child.on("close", code => code === 0 ? resolve() : reject(new Error("MOV conversion failed.")));
     });
@@ -59,12 +59,20 @@ async function convertStoredMov(key: string, converted: string) {
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
-async function conversionSchema() {
+let conversionSchemaReady: Promise<void> | undefined;
+async function ensureConversionSchema() {
   await videoSchema();
   await database().query(`CREATE TABLE IF NOT EXISTS portfolio_video_conversions (
     id UUID PRIMARY KEY, username TEXT NOT NULL, source_key TEXT NOT NULL, output_key TEXT NOT NULL,
     title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`);
+  await database().query("ALTER TABLE portfolio_video_conversions ADD COLUMN IF NOT EXISTS cleaned_at TIMESTAMPTZ");
+}
+function conversionSchema() {
+  return conversionSchemaReady ??= ensureConversionSchema().catch(error => {
+    conversionSchemaReady = undefined;
+    throw error;
+  });
 }
 
 async function queueConversion(username: string, id: string, source: string, title: string) {
@@ -88,6 +96,42 @@ export async function retryConversion(username: string, id: string) {
 }
 
 let workerRunning = false;
+
+// Keep originals until the registered playback object is verified.
+async function cleanConvertedOriginal() {
+  const result = await database().query<{ id: string; source_key: string; output_key: string; size_bytes: string }>(`
+    SELECT c.id,c.source_key,c.output_key,v.size_bytes
+    FROM portfolio_video_conversions c JOIN portfolio_videos v
+      ON v.id=c.id AND v.username=c.username AND v.file_key=c.output_key
+    WHERE c.status='complete' AND c.cleaned_at IS NULL
+      AND c.source_key<>c.output_key AND lower(c.source_key) LIKE '%.mov'
+      AND v.content_type='video/mp4'
+      AND NOT EXISTS (SELECT 1 FROM portfolio_videos other WHERE other.file_key=c.source_key)
+      AND NOT EXISTS (SELECT 1 FROM portfolio_video_conversions other WHERE other.id<>c.id
+        AND (other.source_key=c.source_key OR other.output_key=c.source_key))
+    ORDER BY c.updated_at LIMIT 1`);
+  const row = result.rows[0];
+  if (!row) return;
+  const client = storageClient();
+  const output = await client.send(new HeadObjectCommand({ Bucket: videoBucket, Key: row.output_key }));
+  if (!output.ContentLength || output.ContentLength !== Number(row.size_bytes) || output.ContentType !== "video/mp4") return;
+  await client.send(new DeleteObjectCommand({ Bucket: videoBucket, Key: row.source_key }));
+  await database().query("UPDATE portfolio_video_conversions SET cleaned_at=now() WHERE id=$1", [row.id]);
+}
+
+export async function normalizeAccountVideo(username: string, id: string) {
+  await conversionSchema();
+  const result = await database().query<{ file_key: string; title: string }>(
+    "SELECT file_key,title FROM portfolio_videos WHERE id=$1 AND username=$2", [id, username]);
+  const video = result.rows[0];
+  if (!video) throw new Error("Video not found.");
+  const output = `videos/${username}/${id}-${randomUUID()}.mp4`;
+  await database().query(`INSERT INTO portfolio_video_conversions(id,username,source_key,output_key,title)
+    VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO UPDATE SET source_key=EXCLUDED.source_key,
+    output_key=EXCLUDED.output_key,status='pending',cleaned_at=NULL,updated_at=now()
+    WHERE portfolio_video_conversions.username=EXCLUDED.username AND portfolio_video_conversions.status IN ('complete','failed')`,
+    [id, username, video.file_key, output, video.title]);
+}
 export async function processVideoConversions() {
   if (workerRunning || !process.env.DATABASE_URL || !process.env.AWS_ENDPOINT_URL_S3) return;
   workerRunning = true;
@@ -99,10 +143,12 @@ export async function processVideoConversions() {
        RETURNING id,username,source_key,output_key,title`,
     );
     const job = result.rows[0];
-    if (!job) return;
+    if (!job) { await cleanConvertedOriginal(); return; }
     try {
       const size = await convertStoredMov(job.source_key, job.output_key);
-      await database().query("INSERT INTO portfolio_videos(id,file_key,title,username,content_type,size_bytes) VALUES($1,$2,$3,$4,'video/mp4',$5) ON CONFLICT(id) DO NOTHING", [job.id, job.output_key, job.title, job.username, size]);
+      const output = await storageClient().send(new HeadObjectCommand({ Bucket: videoBucket, Key: job.output_key }));
+      if (size <= 0 || output.ContentLength !== size || output.ContentType !== "video/mp4") throw new Error("Converted video could not be verified.");
+      await database().query("INSERT INTO portfolio_videos(id,file_key,title,username,content_type,size_bytes) VALUES($1,$2,$3,$4,'video/mp4',$5) ON CONFLICT(id) DO UPDATE SET file_key=EXCLUDED.file_key,content_type=EXCLUDED.content_type,size_bytes=EXCLUDED.size_bytes WHERE portfolio_videos.username=EXCLUDED.username", [job.id, job.output_key, job.title, job.username, size]);
       await database().query("UPDATE portfolio_video_conversions SET status='complete',updated_at=now() WHERE id=$1", [job.id]);
     } catch {
       await database().query("UPDATE portfolio_video_conversions SET status='failed',updated_at=now() WHERE id=$1", [job.id]);

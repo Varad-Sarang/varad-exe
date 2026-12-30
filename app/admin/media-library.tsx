@@ -30,7 +30,7 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
     } catch (error) { setError(error instanceof Error ? error.message : "Could not load media."); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { const timer = window.setTimeout(() => void refresh(), 0); return () => window.clearTimeout(timer); }, [refresh]);
   useEffect(() => {
     if (!conversions.some(job => job.status !== "failed")) return;
     const timer = window.setInterval(() => { void refresh(); }, 10000);
@@ -56,6 +56,16 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
       setConsoleVideos(previous => previous?.filter(item => item.key !== key) || []);
       setFilter("video"); setQuery(""); await refresh();
     } catch (error) { setError(error instanceof Error ? error.message : "Could not import video."); }
+    finally { setBusy(false); }
+  }
+
+  async function preparePhoneAudio(id: string) {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/video-conversion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action: "normalize" }) });
+      if (!response.ok) throw new Error("Could not prepare phone-compatible audio.");
+      await refresh();
+    } catch (error) { setError(error instanceof Error ? error.message : "Conversion could not start."); }
     finally { setBusy(false); }
   }
 
@@ -113,6 +123,7 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
         : selected === item.id ? <video src={item.url.startsWith("/api/video?") ? `${item.url}&format=stream` : item.url} controls playsInline preload="metadata"/> : <button type="button" className="studio-library-thumb" onClick={() => setSelected(item.id)}>▶ Preview video</button>}
       <strong>{item.title}</strong><small>{item.kind} · {(item.size / 1048576).toFixed(2)} MB · {new Date(item.date).toLocaleDateString()}</small>
       <button type="button" onClick={() => onSelect(item)}>{selecting ? "Attach to artwork" : "Use in new artwork"}</button>
+      {item.kind === "video" && <button type="button" disabled={busy || conversions.some(job => job.id === item.id && job.status !== "failed")} onClick={() => void preparePhoneAudio(item.id)}>Prepare phone-compatible audio</button>}
     </article>)}</div>}
   </section>;
 }
