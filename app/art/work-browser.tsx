@@ -8,11 +8,21 @@ import { artworkPreview } from "./art-preview";
 import { categories, categoryLabel, type Artwork } from "./data";
 import styles from "./art.module.css";
 
+const views = [
+  { id: "shelf", label: "Bookshelf" },
+  { id: "drawer", label: "File drawer" },
+  { id: "grid", label: "Gallery" },
+  { id: "list", label: "Index" },
+] as const;
+type View = typeof views[number]["id"];
+
 export default function WorkBrowser({ initialCategory, works, username }: { initialCategory?: string; works: Artwork[]; username?: string }) {
   const validCategory = (value?: string) => categories.some(category => category.id === value) ? value! : "all";
   const [category, setCategory] = useState(validCategory(initialCategory));
   const [active, setActive] = useState<string | null>(null);
+  const [view, setView] = useState<View>("shelf");
   const filtered = works.filter(work => category === "all" || work.category === category);
+  const selected = filtered.find(work => work.slug === active) ?? filtered[0];
 
   useEffect(() => {
     const sync = () => setCategory(validCategory(new URLSearchParams(window.location.search).get("category") || undefined));
@@ -32,7 +42,11 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
       {[{ id: "all", label: "All works" }, ...categories].map(item => <button key={item.id} type="button" aria-pressed={category === item.id} onClick={() => select(item.id)}>{item.label}</button>)}
     </nav>
     <p className={styles.resultLine} aria-live="polite">{filtered.length} {filtered.length === 1 ? "work" : "works"}</p>
-    {filtered.length ? <div className={styles.bookshelves} aria-label="Artwork bookshelf">
+    <div className={styles.viewPicker} role="group" aria-label="Choose work display">
+      <span>View</span>
+      {views.map(option => <button key={option.id} type="button" aria-pressed={view === option.id} onClick={() => { setView(option.id); setActive(null); }}>{option.label}</button>)}
+    </div>
+    {filtered.length && view === "shelf" ? <div className={styles.bookshelves} aria-label="Artwork bookshelf">
       {Array.from({ length: Math.ceil(filtered.length / 8) }, (_, shelf) => {
         const books = filtered.slice(shelf * 8, shelf * 8 + 8);
         return <div key={shelf} className={styles.bookshelf}>
@@ -54,6 +68,22 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
         </div>;
       })}
       <p className={styles.shelfHint}>Hover or tap a spine to preview · Select the cover to open</p>
-    </div> : <p className={styles.emptyState}>No works in this category yet.</p>}
+    </div> : filtered.length && view === "drawer" && selected ? <div className={styles.drawerLayout}>
+      <div className={styles.fileDrawer} aria-label="Artwork files">
+        {filtered.map((work, index) => <button key={work.slug} type="button" className={styles.fileRow} data-selected={selected.slug === work.slug} onClick={() => setActive(work.slug)} aria-pressed={selected.slug === work.slug}>
+          <span className={styles.fileTab} style={{ marginLeft: `${(index % 4) * 19}%` }}><strong>{work.title}</strong><small>{categoryLabel(work.category)}</small></span>
+        </button>)}
+        <div className={styles.drawerLip} aria-hidden="true"><i /></div>
+      </div>
+      <Link className={styles.viewCard} href={artPath(username, `/work/${selected.slug}`)}>
+        <span className={styles.viewImage}><Image src={artworkPreview(selected.image)} alt="" fill sizes="(max-width: 700px) 90vw, 32vw" unoptimized /></span>
+        <strong>{selected.title}</strong><small>{categoryLabel(selected.category)} · Open work ↗</small>
+      </Link>
+    </div> : filtered.length && (view === "grid" || view === "list") ? <div className={view === "grid" ? styles.galleryView : styles.indexView}>
+      {filtered.map(work => <Link key={work.slug} className={styles.viewCard} href={artPath(username, `/work/${work.slug}`)}>
+        <span className={styles.viewImage}><Image src={artworkPreview(work.image)} alt="" fill sizes="(max-width: 700px) 45vw, 25vw" unoptimized /></span>
+        <strong>{work.title}</strong><small>{categoryLabel(work.category)} ↗</small>
+      </Link>)}
+    </div> : !filtered.length ? <p className={styles.emptyState}>No works in this category yet.</p> : null}
   </>;
 }
