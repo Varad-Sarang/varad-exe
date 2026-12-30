@@ -81,6 +81,11 @@ async function imageData(file: File): Promise<string> {
     return uploadMediaBlob(blob, `${fileTitle(file.name)}.jpg`);
   } finally { bitmap.close(); }
 }
+async function uploadArtworkImage(file: File): Promise<string> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WebP image.");
+  if (file.size > 12 * 1024 * 1024) throw new Error("Choose an artwork image under 12 MB.");
+  return uploadMediaBlob(file, file.name);
+}
 async function migrateInlineImages(value: Data): Promise<Data> {
   let changed = false;
   const migrate = async (source?: string) => {
@@ -212,7 +217,7 @@ export default function Admin() {
       const additions = await Promise.all(Array.from(files).filter(file => file.type.startsWith("image/")).slice(0, 12).map(async (file, index) => ({
         slug: `${fileTitle(file.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artwork"}-${Date.now()}-${index}`,
         title: fileTitle(file.name), category: "digital-art" as const, tools: [], description: "Add a short description of this artwork.",
-        image: await imageData(file), alt: `Artwork: ${fileTitle(file.name)}`, featured: false, placeholder: false,
+        image: await uploadArtworkImage(file), alt: `Artwork: ${fileTitle(file.name)}`, featured: false, placeholder: false,
       })));
       if (!additions.length) { notify("Choose one or more image files for the art archive."); return; }
       if (update("artworks", [...data.artworks, ...additions])) notify(`${additions.length} ${additions.length === 1 ? "artwork added" : "artworks added"} to your draft.`);
@@ -223,7 +228,7 @@ export default function Admin() {
     if (!file) return;
     if (!file.type.startsWith("image/")) { notify("Choose a JPG, PNG, or WebP image."); return; }
     setBusy(true);
-    try { updateArtwork(index, { image: await imageData(file), alt: `Artwork: ${data.artworks[index]?.title || "Untitled"}` }); }
+    try { updateArtwork(index, { image: await uploadArtworkImage(file), alt: `Artwork: ${data.artworks[index]?.title || "Untitled"}` }); }
     catch (error) { notify(error instanceof Error ? error.message : "Could not update this artwork image."); }
     finally { setBusy(false); }
   };
@@ -349,7 +354,7 @@ export default function Admin() {
 
           {section === 4 && <div className="form-card"><div className="form-card-head"><span>05</span><div><b>Art archive / independent collection</b><small>This separate archive powers your public /art pages after publishing.</small></div><i>◈</i></div>
             <input ref={artInput} hidden className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e => void addArtworks(e.target.files)}/>
-            <button type="button" className="add-project upload-projects" disabled={busy} onClick={() => artInput.current?.click()}><span>＋</span><b>{busy ? "Preparing artwork…" : "Add artwork to archive"}</b><small>Select multiple images · JPG, PNG, or WebP · optimized files save to account media storage</small></button>
+            <button type="button" className="add-project upload-projects" disabled={busy} onClick={() => artInput.current?.click()}><span>＋</span><b>{busy ? "Preparing artwork…" : "Add artwork to archive"}</b><small>Select multiple images · JPG, PNG, or WebP · originals up to 12 MB each</small></button>
             <div className="artwork-edit-list">{data.artworks.map((work, index) => <article className="artwork-edit" key={work.slug}>
               <Image src={work.image} alt="" width={88} height={112} unoptimized/>
               <div className="artwork-edit-fields">

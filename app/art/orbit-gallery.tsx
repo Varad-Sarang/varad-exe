@@ -2,95 +2,107 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, type PointerEvent } from "react";
 import { type Artwork, categoryLabel } from "./data";
 import styles from "./art.module.css";
 import { artPath } from "./art-path";
+import { artworkPreview } from "./art-preview";
 
-const orbitLimit = 16;
-const modes = [
-  { id: "ring", label: "Ring", number: "01" },
-  { id: "corridor", label: "Corridor", number: "02" },
-  { id: "constellation", label: "Constellation", number: "03" },
-] as const;
-type OrbitMode = (typeof modes)[number]["id"];
+const corridorLimit = 16;
+const turnDuration = 68000;
+const fullTurn = Math.PI * 2;
 
 export default function OrbitGallery({ works, username }: { works: Artwork[]; username?: string }) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const angleRef = useRef(0);
+  const progressRef = useRef(0);
   const dragRef = useRef<{ x: number } | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [mode, setMode] = useState<OrbitMode>("ring");
-
-  const orbitWorks = [...works.filter((work) => work.featured), ...works.filter((work) => !work.featured)].slice(0, orbitLimit);
-  const frames = orbitWorks;
+  const repaintRef = useRef<() => void>(() => {});
+  const frames = useMemo(() => [
+    ...works.filter((work) => work.featured),
+    ...works.filter((work) => !work.featured),
+  ].slice(0, corridorLimit), [works]);
 
   useEffect(() => {
     const stage = stageRef.current;
-    if (!stage || frames.length === 0) return;
+    if (!stage || !frames.length) return;
     const cards = Array.from(stage.querySelectorAll<HTMLElement>("[data-orbit-card]"));
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let width = stage.clientWidth;
+    let height = stage.clientHeight;
+    let visible = true;
     let animationFrame = 0;
     let previousTime = 0;
 
-    const placeCards = (time: number) => {
-      const width = stage.clientWidth;
-      const height = stage.clientHeight;
-      const radiusX = Math.min(width * (mode === "corridor" ? 0.48 : 0.43), mode === "corridor" ? 590 : 510);
-      const radiusY = Math.min(height * (mode === "constellation" ? 0.35 : 0.32), 158);
-      const progress = angleRef.current / (Math.PI * 2);
-
+    const paint = () => {
       cards.forEach((card, index) => {
-        const angle = angleRef.current + (index / cards.length) * Math.PI * 2;
-        const sin = Math.sin(angle);
-        const cos = Math.cos(angle);
-        let x = cos * radiusX;
-        let y = sin * radiusY;
-        let depth = sin;
-
-        if (mode === "corridor") {
-          const track = ((index / cards.length + progress) % 1 + 1) % 1;
-          x = (track - 0.5) * width * 1.24;
-          depth = Math.cos(track * Math.PI * 2);
-          y = Math.sin(track * Math.PI * 2) * Math.min(height * 0.1, 36);
-        } else if (mode === "constellation") {
-          const starRadius = 0.73 + Math.cos(angle * 3) * 0.16;
-          x = cos * radiusX * starRadius;
-          y = sin * radiusY * (0.78 + Math.sin(angle * 2) * 0.16);
-          depth = Math.sin(angle * 1.35);
-        }
-
-        const hovered = card.matches(":hover, :focus-visible");
-        const scale = 0.78 + (depth + 1) * 0.11 + (hovered ? 0.08 : 0);
-        const z = (depth + 1) * 92;
-        card.style.transform = `translate3d(${x}px, ${y}px, ${z}px) translate(-50%, -50%) scale(${scale})`;
+        const track = ((index / cards.length + progressRef.current) % 1 + 1) % 1;
+        const angle = track * fullTurn;
+        const depth = Math.cos(angle);
+        const x = (track - 0.5) * width * 1.24;
+        const y = Math.sin(angle) * Math.min(height * 0.1, 36);
+        const scale = 0.78 + (depth + 1) * 0.11;
+        card.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${scale})`;
         card.style.opacity = String(0.48 + (depth + 1) * 0.26);
-        card.style.zIndex = String(Math.round((depth + 1) * 50));
+        const layer = String(Math.round((depth + 1) * 50));
+        if (card.style.zIndex !== layer) card.style.zIndex = layer;
       });
+    };
+    repaintRef.current = paint;
 
-      if (!reduceMotion && !paused && !dragRef.current) {
-        if (previousTime) angleRef.current += Math.min(time - previousTime, 48) * (Math.PI * 2 / 68000);
+    const tick = (time: number) => {
+      animationFrame = 0;
+      if (!visible || document.hidden || motion.matches) return;
+      if (previousTime && !dragRef.current) {
+        progressRef.current = (progressRef.current + Math.min(time - previousTime, 48) / turnDuration) % 1;
       }
       previousTime = time;
-      if (!reduceMotion && !paused) animationFrame = window.requestAnimationFrame(placeCards);
+      paint();
+      animationFrame = window.requestAnimationFrame(tick);
     };
+    const sync = () => {
+      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      animationFrame = 0;
+      previousTime = 0;
+      paint();
+      if (visible && !document.hidden && !motion.matches) animationFrame = window.requestAnimationFrame(tick);
+    };
+    const resize = new ResizeObserver(() => {
+      width = stage.clientWidth;
+      height = stage.clientHeight;
+      paint();
+    });
+    resize.observe(stage);
+    const intersection = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
+    intersection.observe(stage);
+    document.addEventListener("visibilitychange", sync);
+    motion.addEventListener("change", sync);
+    sync();
+    return () => {
+      window.cancelAnimationFrame(animationFrame);
+      resize.disconnect();
+      intersection.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      motion.removeEventListener("change", sync);
+      repaintRef.current = () => {};
+    };
+  }, [frames]);
 
-    animationFrame = window.requestAnimationFrame(placeCards);
-    return () => window.cancelAnimationFrame(animationFrame);
-  }, [frames.length, mode, paused]);
-
-  function startDrag(event: React.PointerEvent<HTMLDivElement>) {
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest("a, button")) return;
     dragRef.current = { x: event.clientX };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  function moveDrag(event: React.PointerEvent<HTMLDivElement>) {
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
     if (!dragRef.current) return;
     const distance = event.clientX - dragRef.current.x;
     const width = stageRef.current?.clientWidth || 700;
-    angleRef.current += distance / width * Math.PI * 2;
+    progressRef.current = (progressRef.current + distance / width) % 1;
     dragRef.current.x = event.clientX;
+    repaintRef.current();
   }
 
   function endDrag() {
@@ -100,44 +112,35 @@ export default function OrbitGallery({ works, username }: { works: Artwork[]; us
   return <section className={styles.orbitSection} aria-labelledby="orbit-title" data-art-reveal>
     <div className={styles.orbitHeader}>
       <span className={styles.eyebrow}>Art / In motion</span>
-      <div className={styles.orbitModes} role="group" aria-label="Artwork arrangement">
-        {modes.map((item) => <button
-          key={item.id}
-          type="button"
-          aria-pressed={mode === item.id}
-          onClick={() => setMode(item.id)}
-        >
-          <span>{item.number}</span> {item.label}
-        </button>)}
-      </div>
-      <span className={styles.eyebrow}>{frames.length} in orbit · {works.length} in archive</span>
+      <span className={styles.eyebrow}>{frames.length} in corridor · {works.length} in archive</span>
     </div>
     <div
       ref={stageRef}
       className={styles.orbitStage}
-      data-mode={mode}
-      aria-label={`${mode} artwork arrangement. Drag the open area to rotate.`}
+      data-mode="corridor"
+      aria-label="Corridor artwork arrangement. Drag the open area to rotate."
       onPointerDown={startDrag}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
     >
       <div className={styles.orbitCenter}>
-        <span className={styles.eyebrow}>A rotating index / {modes.find((item) => item.id === mode)?.number}</span>
-        <h2 id="orbit-title">Works in<br/><em>{mode === "ring" ? "orbit." : mode === "corridor" ? "motion." : "space."}</em></h2>
+        <span className={styles.eyebrow}>A rotating index</span>
+        <h2 id="orbit-title">Works in<br/><em>motion.</em></h2>
         <p>{works.length ? `${works.length} works in the archive` : "Add your first artwork in Studio"}</p>
       </div>
       <div className={styles.orbitFrames}>
         {frames.map((work, index) => (
           <Link
             key={`${work.slug}-${index}`}
-          href={artPath(username, `/work/${work.slug}`)}
+            href={artPath(username, `/work/${work.slug}`)}
             className={styles.orbitCard}
             data-orbit-card
             aria-label={`Open ${work.title}, ${categoryLabel(work.category)}`}
           >
             <span className={styles.orbitImage}>
-              <Image src={work.image} alt="" fill sizes="(max-width: 600px) 54px, 88px" unoptimized />
+              <Image src={artworkPreview(work.image)} alt="" fill sizes="(max-width: 600px) 54px, 88px" unoptimized />
             </span>
             <span className={styles.orbitCaption}>{categoryLabel(work.category)}</span>
           </Link>
@@ -146,9 +149,6 @@ export default function OrbitGallery({ works, username }: { works: Artwork[]; us
     </div>
     <div className={styles.orbitFooter}>
       <span className={styles.eyebrow}>Drag to turn · click an artwork to open</span>
-      <button type="button" onClick={() => setPaused((value) => !value)} aria-pressed={paused}>
-        <span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span> {paused ? "Resume motion" : "Pause motion"}
-      </button>
       <Link href={artPath(username, "/work")} className={styles.eyebrow}>Open all works ↓</Link>
     </div>
   </section>;

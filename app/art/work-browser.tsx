@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { artPath } from "./art-path";
+import { artworkPreview } from "./art-preview";
 import { categories, categoryLabel, type Artwork } from "./data";
 import styles from "./art.module.css";
 
@@ -132,7 +133,7 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
           tabIndex={index >= filtered.length ? -1 : undefined}
           aria-label={index < filtered.length ? `Open ${work.title}, ${categoryLabel(work.category)}` : undefined}
         >
-          <span className={styles.workOrbitImage}><Image src={work.image} alt="" fill sizes="(max-width: 600px) 160px, (max-width: 1100px) 220px, 280px" priority={index === 0} unoptimized/></span>
+          <span className={styles.workOrbitImage}><Image src={artworkPreview(work.image)} alt="" fill sizes="(max-width: 600px) 160px, (max-width: 1100px) 220px, 280px" priority={index === 0} unoptimized/></span>
           <span className={styles.workOrbitCaption}><span>{categoryLabel(work.category)}{work.year ? ` / ${work.year}` : ""}</span><strong>{work.title}</strong>{work.videoSrc && <i>Video preview</i>}</span>
         </Link>)}
       </div>
