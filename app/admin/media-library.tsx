@@ -100,7 +100,7 @@ export default function MediaLibrary({ onSelect, selecting }: { onSelect: (item:
     </div>
     {loading ? <p>Loading library…</p> : !visible.length ? <p>No matching media yet.</p> : <div className="studio-library-grid">{visible.map(item => <article key={`${item.kind}-${item.id}`}>
       {item.kind === "image" ? <div className="studio-library-thumb">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={item.url.startsWith("/api/library-image") || item.url.startsWith("/api/media") ? item.url + "&preview=1" : item.url} alt="" loading="lazy"/></div>
-        : selected === item.id ? <video src={item.url} controls playsInline preload="metadata"/> : <button type="button" className="studio-library-thumb" onClick={() => setSelected(item.id)}>▶ Preview video</button>}
+        : selected === item.id ? <video src={item.url.startsWith("/api/video?") ? `${item.url}&format=stream` : item.url} controls playsInline preload="metadata"/> : <button type="button" className="studio-library-thumb" onClick={() => setSelected(item.id)}>▶ Preview video</button>}
       <strong>{item.title}</strong><small>{item.kind} · {(item.size / 1048576).toFixed(2)} MB · {new Date(item.date).toLocaleDateString()}</small>
       <button type="button" onClick={() => onSelect(item)}>{selecting ? "Attach to artwork" : "Use in new artwork"}</button>
     </article>)}</div>}

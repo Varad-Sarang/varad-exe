@@ -130,6 +130,31 @@ export async function signedVideo(id: string) {
   return getSignedUrl(storageClient(), new GetObjectCommand({ Bucket: videoBucket, Key: result.rows[0].file_key }), { expiresIn: 3600 });
 }
 
+export async function streamVideo(id: string, range?: string) {
+  await videoSchema();
+  const result = await database().query<{ file_key: string; size_bytes: string }>("SELECT file_key,size_bytes FROM portfolio_videos WHERE id=$1", [id]);
+  const video = result.rows[0];
+  if (!video) return null;
+  const size = Number(video.size_bytes);
+  let start = 0;
+  let end = size - 1;
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (!match || (!match[1] && !match[2])) return { invalid: true as const, size };
+    if (!match[1]) start = Math.max(0, size - Number(match[2]));
+    else {
+      start = Number(match[1]);
+      if (match[2]) end = Math.min(end, Number(match[2]));
+    }
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= size) return { invalid: true as const, size };
+  }
+  const object = await storageClient().send(new GetObjectCommand({
+    Bucket: videoBucket, Key: video.file_key, ...(range ? { Range: `bytes=${start}-${end}` } : {}),
+  }));
+  if (!object.Body) return null;
+  return { invalid: false as const, size, start, end, body: object.Body.transformToWebStream(), contentType: object.ContentType || "video/mp4" };
+}
+
 export async function listAccountVideos(username: string) {
   await videoSchema();
   const result = await database().query<{ id: string; title: string; size_bytes: string; uploaded_at: Date }>(

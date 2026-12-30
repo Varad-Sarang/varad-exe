@@ -19,10 +19,7 @@ export default function MediaViewer({ work }: { work: Artwork }) {
     const source = work.videoSrc;
     const localVideo = source.startsWith("/api/video?");
     resolving.current = (async () => {
-      const url = localVideo ? await fetch(`${source}&format=json`, { cache: "no-store" }).then(async response => {
-        if (!response.ok) throw new Error("Video is unavailable. Please try again.");
-        return (await response.json() as { url: string }).url;
-      }) : source;
+      const url = localVideo ? `${source}&format=stream` : source;
       if (!url) throw new Error("Video is unavailable.");
       setVideoUrl(url);
       return url;
