@@ -17,6 +17,14 @@ const regions = [
   { name: "Neutral", color: "#a4a09a", path: "M577 229 L608 210 637 216 659 239 650 259 621 264 597 252 578 260Z M673 267 L684 262 680 282 669 287Z" },
 ];
 const anchors = [[125, 102], [370, 91], [186, 220], [355, 168], [542, 100], [620, 240]];
+const islets = [
+  "M224 78 l13 -8 12 6 -7 12 -14 2Z M252 98 l9 -5 7 7 -8 8Z",
+  "M286 106 l13 -10 10 8 -7 13 -13 1Z M302 74 l8 -6 7 8 -9 6Z",
+  "M206 139 l14 -8 13 7 -9 10 -14 2Z M189 151 l7 -8 8 5 -5 9Z",
+  "M288 161 l12 -9 10 5 -3 13 -14 4Z M302 188 l8 -5 7 8 -11 7Z",
+  "M426 103 l12 -9 10 5 -5 13 -12 4Z M467 145 l11 -6 9 8 -8 9Z",
+  "M479 218 l14 -8 12 8 -8 12 -14 2Z M516 229 l8 -5 8 7 -9 8Z",
+];
 
 function regionFor(r: number, g: number, b: number) {
   const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
@@ -65,10 +73,11 @@ export default function ColorAtlas({ works, username }: { works: Artwork[]; user
   const visible = region === null ? assigned : assigned.filter(work => colors[work.slug] === region);
   return <section className={styles.atlas}>
     <div className={styles.atlasMap}>
-      <svg viewBox="0 0 740 370" aria-hidden="true">
+      <svg viewBox="24 38 680 270" aria-hidden="true">
         <defs><pattern id="atlasGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#a6c4c0" strokeOpacity=".18" strokeWidth="1"/></pattern></defs>
         <rect width="740" height="370" fill="url(#atlasGrid)"/>
-        {regions.map((item, index) => <path key={item.name} d={item.path} fill={item.color} opacity={region === null || region === index ? .9 : .35} stroke="#d7e3de" strokeWidth="2" />)}
+        {regions.map((item, index) => <path key={item.name} d={item.path} transform={`translate(${anchors[index][0]} ${anchors[index][1]}) scale(1.12) translate(${-anchors[index][0]} ${-anchors[index][1]})`} fill={item.color} opacity={region === null || region === index ? .9 : .35} stroke="#d7e3de" strokeWidth="2" />)}
+        {regions.map((item, index) => <path key={item.name} d={islets[index]} fill={item.color} opacity={region === null || region === index ? .9 : .35} stroke="#d7e3de" strokeWidth="1.5" />)}
         <path className={styles.atlasRoute} d="M125 102 Q230 48 370 91 T542 100 Q590 130 620 240 Q430 320 186 220 L355 168 370 91" fill="none" stroke="#e5eee7" strokeDasharray="5 6" opacity=".6"/>
         <g className={styles.atlasTraveller} aria-hidden="true">
           <circle r="5" fill="#f7edac" stroke="#16282c" strokeWidth="2"/>
