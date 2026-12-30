@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { servicePackages as defaultServicePackages, type ServicePackage } from "@/app/paid-works/packages";
 import { artworks as defaultArtworks, categories as artCategories, type Artwork } from "@/app/art/data";
+import { transferFile, UploadIndicator, type UploadProgress } from "./upload-progress";
 
 type Project = { title: string; description: string; color: string; featured: boolean; image?: string; technologies?: string[]; role?: string; year?: string; githubUrl?: string; liveUrl?: string; problem?: string; solution?: string; outcome?: string };
 type Creative = { title: string; image: string };
@@ -61,9 +62,15 @@ function subscribePublished(callback: () => void) {
   return () => { window.removeEventListener("varad-published-change", callback); window.removeEventListener("storage", callback); };
 }
 function readPublished() { const username = activeUsername(); return getLocalValue(`varad-published:${username}`) || (username === "varad" ? getLocalValue("varad-published") : null) || "false"; }
-async function uploadMediaBlob(blob: Blob, filename: string): Promise<string> {
+async function uploadMediaBlob(blob: Blob, filename: string, onProgress?: (fraction: number) => void): Promise<string> {
   const form = new FormData();
   form.append("file", blob, filename);
+  if (onProgress) {
+    const response = await transferFile("/api/media", "POST", form, {}, onProgress);
+    const result = JSON.parse(response.text) as { url?: string; error?: string };
+    if (response.status < 200 || response.status >= 300 || !result.url) throw new Error(result.error || "Could not upload this image.");
+    return result.url;
+  }
   const response = await fetch("/api/media", { method: "POST", body: form });
   const result = await response.json() as { url?: string; error?: string };
   if (!response.ok || !result.url) throw new Error(result.error || "Could not upload this image.");
@@ -81,10 +88,10 @@ async function imageData(file: File): Promise<string> {
     return uploadMediaBlob(blob, `${fileTitle(file.name)}.jpg`);
   } finally { bitmap.close(); }
 }
-async function uploadArtworkImage(file: File): Promise<string> {
+async function uploadArtworkImage(file: File, onProgress?: (fraction: number) => void): Promise<string> {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WebP image.");
   if (file.size > 12 * 1024 * 1024) throw new Error("Choose an artwork image under 12 MB.");
-  return uploadMediaBlob(file, file.name);
+  return uploadMediaBlob(file, file.name, onProgress);
 }
 async function migrateInlineImages(value: Data): Promise<Data> {
   let changed = false;
@@ -119,6 +126,15 @@ export default function Admin() {
   const [section, setSection] = useState(0);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
+  const beginUpload = (file: File, item = 1, count = 1) => {
+    setUploadProgress({ name: file.name, loaded: 0, total: file.size, phase: "uploading", item, count });
+    return (fraction: number) => setUploadProgress(previous => previous ? {
+      ...previous, loaded: Math.min(file.size, Math.round(file.size * fraction)),
+      phase: fraction >= 1 ? "processing" : "uploading",
+    } : previous);
+  };
+  const finishUpload = (phase: "complete" | "error") => setUploadProgress(previous => previous ? { ...previous, phase } : previous);
   const [ready, setReady] = useState(false);
   const [accountEmail, setAccountEmail] = useState("");
   const [accountUsername, setAccountUsername] = useState("varad");
@@ -214,22 +230,27 @@ export default function Admin() {
     if (!files?.length) return;
     setBusy(true);
     try {
-      const additions = await Promise.all(Array.from(files).filter(file => file.type.startsWith("image/")).slice(0, 12).map(async (file, index) => ({
-        slug: `${fileTitle(file.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artwork"}-${Date.now()}-${index}`,
-        title: fileTitle(file.name), category: "digital-art" as const, tools: [], description: "Add a short description of this artwork.",
-        image: await uploadArtworkImage(file), alt: `Artwork: ${fileTitle(file.name)}`, featured: false, placeholder: false,
-      })));
+      const selected = Array.from(files).filter(file => file.type.startsWith("image/")).slice(0, 12);
+      const additions: Artwork[] = [];
+      for (const [index, file] of selected.entries()) {
+        const image = await uploadArtworkImage(file, beginUpload(file, index + 1, selected.length));
+        additions.push({
+          slug: `${fileTitle(file.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artwork"}-${Date.now()}-${index}`,
+          title: fileTitle(file.name), category: "digital-art", tools: [], description: "Add a short description of this artwork.",
+          image, alt: `Artwork: ${fileTitle(file.name)}`, featured: false, placeholder: false,
+        });
+      }
       if (!additions.length) { notify("Choose one or more image files for the art archive."); return; }
-      if (update("artworks", [...data.artworks, ...additions])) notify(`${additions.length} ${additions.length === 1 ? "artwork added" : "artworks added"} to your draft.`);
-    } catch (error) { notify(error instanceof Error ? error.message : "Could not add these artworks."); }
+      if (update("artworks", [...data.artworks, ...additions])) { finishUpload("complete"); notify(`${additions.length} ${additions.length === 1 ? "artwork added" : "artworks added"} to your draft.`); }
+    } catch (error) { finishUpload("error"); notify(error instanceof Error ? error.message : "Could not add these artworks."); }
     finally { setBusy(false); if (artInput.current) artInput.current.value = ""; }
   };
   const replaceArtworkImage = async (index: number, file?: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) { notify("Choose a JPG, PNG, or WebP image."); return; }
     setBusy(true);
-    try { updateArtwork(index, { image: await uploadArtworkImage(file), alt: `Artwork: ${data.artworks[index]?.title || "Untitled"}` }); }
-    catch (error) { notify(error instanceof Error ? error.message : "Could not update this artwork image."); }
+    try { updateArtwork(index, { image: await uploadArtworkImage(file, beginUpload(file)), alt: `Artwork: ${data.artworks[index]?.title || "Untitled"}` }); finishUpload("complete"); }
+    catch (error) { finishUpload("error"); notify(error instanceof Error ? error.message : "Could not update this artwork image."); }
     finally { setBusy(false); }
   };
   const uploadArtworkVideo = async (index: number, file?: File) => {
@@ -237,6 +258,7 @@ export default function Admin() {
     const contentType = file.type || (file.name.toLowerCase().endsWith(".mp4") ? "video/mp4" : file.name.toLowerCase().endsWith(".webm") ? "video/webm" : "");
     if (!["video/mp4", "video/webm"].includes(contentType) || file.size > 250 * 1024 * 1024) { notify("Choose an MP4 or WebM under 250 MB."); return; }
     setBusy(true);
+    const reportProgress = beginUpload(file);
     try {
       const request = async (body: object) => {
         const response = await fetch("/api/video", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -245,20 +267,21 @@ export default function Admin() {
         return result;
       };
       const { id, upload } = await request({ contentType, size: file.size });
-      let response: Response;
+      let response: { status: number; text: string };
       if (upload.method === "POST") {
         const form = new FormData();
         for (const [key, value] of Object.entries(upload.fields)) form.append(key, String(value));
         form.append("file", file);
-        response = await fetch(upload.url, { method: "POST", body: form });
+        response = await transferFile(upload.url, "POST", form, {}, reportProgress);
       } else {
-        response = await fetch(upload.url, { method: "PUT", headers: upload.headers, body: file });
+        response = await transferFile(upload.url, "PUT", file, upload.headers || {}, reportProgress);
       }
-      if (!response.ok) throw new Error("Video upload failed. Check storage access and try again.");
+      if (response.status < 200 || response.status >= 300) throw new Error("Video upload failed. Check storage access and try again.");
       const result = await request({ id, contentType, title: data.artworks[index].title });
       updateArtwork(index, { videoSrc: result.url });
+      finishUpload("complete");
       notify("Video uploaded to your draft.");
-    } catch (error) { notify(error instanceof Error ? error.message : "Could not upload video."); }
+    } catch (error) { finishUpload("error"); notify(error instanceof Error ? error.message : "Could not upload video."); }
     finally { setBusy(false); }
   };
   const uploadProfile = async (file?: File) => {
@@ -353,6 +376,7 @@ export default function Admin() {
           </div>}
 
           {section === 4 && <div className="form-card"><div className="form-card-head"><span>05</span><div><b>Art archive / independent collection</b><small>This separate archive powers your public /art pages after publishing.</small></div><i>◈</i></div>
+            <UploadIndicator progress={uploadProgress}/>
             <input ref={artInput} hidden className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e => void addArtworks(e.target.files)}/>
             <button type="button" className="add-project upload-projects" disabled={busy} onClick={() => artInput.current?.click()}><span>＋</span><b>{busy ? "Preparing artwork…" : "Add artwork to archive"}</b><small>Select multiple images · JPG, PNG, or WebP · originals up to 12 MB each</small></button>
             <div className="artwork-edit-list">{data.artworks.map((work, index) => <article className="artwork-edit" key={work.slug}>
