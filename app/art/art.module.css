@@ -1007,3 +1007,25 @@
   .bookshelf { padding: 8px 8px 12px; box-shadow: 0 0 0 3px #291c13, 4px 6px #18130f; }
   .shelfBooks { padding: 16px 8px 0; }
 }
+
+.atlas { display: grid; gap: 16px; }
+.atlasMap {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  padding: 16px; border: 1px solid #55706f;
+  background: radial-gradient(#c3e2de33 1px, transparent 1px) 0 0 / 9px 9px, #182c32;
+}
+.atlasMap svg { display: block; width: 100%; max-height: 420px; }
+.regionKey { border: 1px solid #ffffff55; color: #101616; padding: 8px 12px; cursor: pointer; font: 700 13px/1.4 "Space Mono", monospace; }
+.regionKey[aria-pressed="true"] { outline: 2px solid white; outline-offset: 2px; }
+.regionKey:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.drawerHeading { display: flex; justify-content: space-between; gap: 8px; padding: 8px 4px 16px; color: var(--art-muted); font: 13px/1.4 "Space Mono", monospace; }
+.fileDrawer {
+  background: repeating-linear-gradient(0deg, #242625 0 2px, #202221 2px 8px);
+  box-shadow: inset 0 0 0 4px #343635, 0 8px 20px #0005;
+}
+.fileRow { height: 48px; }
+.fileTab { width: 30%; height: 42px; box-shadow: 0 3px #85847d, 0 6px 8px #0005; }
+.fileRow[data-selected="true"] .fileTab { transform: translateY(-7px); box-shadow: 0 4px #768b45, 0 8px 12px #0007; }
+.drawerLayout > .viewCard { padding: 12px; border: 1px solid var(--art-line); background: var(--art-panel); }
+.drawerLayout > .viewCard .viewImage { aspect-ratio: 3 / 4; }
+@media (max-width: 700px) { .fileTab { width: 42%; } .atlasMap { padding: 8px; } }
