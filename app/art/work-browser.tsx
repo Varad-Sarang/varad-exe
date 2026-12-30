@@ -6,13 +6,11 @@ import { useEffect, useState } from "react";
 import { artPath } from "./art-path";
 import { artworkPreview } from "./art-preview";
 import { categories, categoryLabel, type Artwork } from "./data";
-import ColorAtlas from "./color-atlas";
 import styles from "./art.module.css";
 
 const views = [
   { id: "shelf", label: "Bookshelf" },
   { id: "drawer", label: "File drawer" },
-  { id: "atlas", label: "Color atlas" },
 ] as const;
 type View = typeof views[number]["id"];
 
@@ -93,6 +91,6 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
         <span className={styles.viewImage}><Image src={artworkPreview(selected.image)} alt="" fill sizes="(max-width: 700px) 90vw, 32vw" unoptimized /></span>
         <strong>{selected.title}</strong><small>{categoryLabel(selected.category)} · Open work ↗</small>
       </Link>
-    </div> : filtered.length && view === "atlas" ? <ColorAtlas works={filtered} username={username} /> : !filtered.length ? <p className={styles.emptyState}>No works in this category yet.</p> : null}
+    </div> : !filtered.length ? <p className={styles.emptyState}>No works in this category yet.</p> : null}
   </>;
 }
