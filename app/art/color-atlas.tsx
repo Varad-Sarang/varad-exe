@@ -69,11 +69,16 @@ export default function ColorAtlas({ works, username }: { works: Artwork[]; user
         <defs><pattern id="atlasGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#a6c4c0" strokeOpacity=".18" strokeWidth="1"/></pattern></defs>
         <rect width="740" height="370" fill="url(#atlasGrid)"/>
         {regions.map((item, index) => <path key={item.name} d={item.path} fill={item.color} opacity={region === null || region === index ? .9 : .35} stroke="#d7e3de" strokeWidth="2" />)}
-        <path d="M15 180 Q130 235 310 175 T725 180" fill="none" stroke="#e5eee7" strokeDasharray="5 6" opacity=".6"/>
+        <path className={styles.atlasRoute} d="M125 102 Q230 48 370 91 T542 100 Q590 130 620 240 Q430 320 186 220 L355 168 370 91" fill="none" stroke="#e5eee7" strokeDasharray="5 6" opacity=".6"/>
+        <g className={styles.atlasTraveller} aria-hidden="true">
+          <circle r="5" fill="#f7edac" stroke="#16282c" strokeWidth="2"/>
+          <animateMotion dur="18s" repeatCount="indefinite" path="M125 102 Q230 48 370 91 T542 100 Q590 130 620 240 Q430 320 186 220 L355 168 370 91"/>
+        </g>
         {regions.map((item, index) => {
           const count = assigned.filter(work => colors[work.slug] === index).length;
           const [x, y] = anchors[index];
-          return count ? <g key={item.name} opacity={region === null || region === index ? 1 : .35}>
+          return count ? <g key={item.name} className={styles.atlasMarker} opacity={region === null || region === index ? 1 : .35} onClick={() => setRegion(region === index ? null : index)} style={{ cursor: "pointer" }}>
+            <circle className={styles.markerPulse} cx={x} cy={y} r="18" fill="none" stroke={item.color} strokeWidth="2"/>
             <circle cx={x} cy={y} r="13" fill="#16282c" stroke="#e5eee7" strokeWidth="2"/>
             <text x={x} y={y + 4} textAnchor="middle" fill="white" fontSize="11" fontWeight="700">{count}</text>
           </g> : null;

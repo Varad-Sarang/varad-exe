@@ -81,9 +81,12 @@ export default function WorkBrowser({ initialCategory, works, username }: { init
     </div> : filtered.length && view === "drawer" && selected ? <div className={styles.drawerLayout}>
       <div className={styles.fileDrawer} aria-label="Artwork files">
         <div className={styles.drawerHeading}><span>Archive cabinet</span><span>{filtered.length} files</span></div>
+        <div className={styles.drawerTrack}>
+          <span className={styles.drawerCarriage} aria-hidden="true" style={{ "--file-position": filtered.findIndex(work => work.slug === selected.slug) } as React.CSSProperties}>▰</span>
         {filtered.map((work, index) => <button key={work.slug} type="button" className={styles.fileRow} data-selected={selected.slug === work.slug} onMouseEnter={() => setActive(work.slug)} onFocus={() => setActive(work.slug)} onClick={() => setActive(work.slug)} aria-pressed={selected.slug === work.slug}>
           <span className={styles.fileTab} style={{ marginLeft: `${(index % 4) * 19}%` }}><strong>{work.title}</strong><small>{categoryLabel(work.category)}</small></span>
         </button>)}
+        </div>
         <div className={styles.drawerLip} aria-hidden="true"><i /></div>
       </div>
       <Link key={selected.slug} className={styles.viewCard} href={artPath(username, `/work/${selected.slug}`)}>

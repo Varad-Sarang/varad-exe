@@ -1029,3 +1029,29 @@
 .drawerLayout > .viewCard { padding: 12px; border: 1px solid var(--art-line); background: var(--art-panel); }
 .drawerLayout > .viewCard .viewImage { aspect-ratio: 3 / 4; }
 @media (max-width: 700px) { .fileTab { width: 42%; } .atlasMap { padding: 8px; } }
+
+.drawerTrack { position: relative; padding-left: 12px; border-left: 3px solid #55594f; }
+.drawerCarriage {
+  position: absolute; z-index: 3; left: -9px; top: 12px;
+  color: #c7ed8c; font-size: 15px; line-height: 24px;
+  transform: translateY(calc(var(--file-position) * 48px));
+  transition: transform .48s cubic-bezier(.22,1,.36,1);
+  pointer-events: none;
+  filter: drop-shadow(2px 2px 0 #111);
+}
+.fileRow .fileTab { transition: transform .42s cubic-bezier(.22,1,.36,1), box-shadow .3s; }
+.fileRow[data-selected="true"] .fileTab { transform: translate(8px, -8px); }
+.drawerLayout > .viewCard { animation: drawerExtract .65s cubic-bezier(.22,1,.36,1) both; }
+@keyframes drawerExtract { from { opacity: .35; transform: translateX(-18px) rotate(-1deg); } to { opacity: 1; transform: translateX(0) rotate(0); } }
+.atlasRoute { animation: routeFlow 1.8s linear infinite; }
+.atlasMarker .markerPulse { transform-box: fill-box; transform-origin: center; animation: markerRipple 2.8s ease-out infinite; }
+.atlasMarker:nth-of-type(2n) .markerPulse { animation-delay: -1.4s; }
+@keyframes routeFlow { to { stroke-dashoffset: -22; } }
+@keyframes markerRipple { 0% { transform: scale(.8); opacity: .85; } 75%, 100% { transform: scale(1.65); opacity: 0; } }
+.regionKey { transition: transform .25s ease; }
+.regionKey:hover { transform: translateY(-3px); }
+@media (prefers-reduced-motion: reduce) {
+  .drawerCarriage, .fileRow .fileTab, .regionKey { transition: none; }
+  .drawerLayout > .viewCard, .atlasRoute, .atlasMarker .markerPulse { animation: none; }
+  .atlasTraveller { display: none; }
+}
